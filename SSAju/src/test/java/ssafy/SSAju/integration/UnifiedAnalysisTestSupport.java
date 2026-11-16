@@ -3,8 +3,6 @@ package ssafy.SSAju.integration;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.MySQLContainer;
-import ssafy.SSAju.career.converter.CareerJsonObjectMapperSupport;
-import ssafy.SSAju.career.domain.ManseData;
 import ssafy.SSAju.career.entity.UserProfile;
 import ssafy.SSAju.entity.User;
 import ssafy.SSAju.entity.enums.UserRole;
@@ -90,10 +88,9 @@ public final class UnifiedAnalysisTestSupport {
         }
     }
 
-    /** 합성 만세력 fixture를 {@link ManseData}로 읽는다. */
-    public static ManseData manseData() {
-        return CareerJsonObjectMapperSupport.mapper()
-                .readValue(readFixture(MANSE_DATA_FIXTURE), ManseData.class);
+    /** 합성 만세력 fixture(만세력 API 응답 형태)의 JSON 원문. */
+    public static String manseDataJson() {
+        return readFixture(MANSE_DATA_FIXTURE);
     }
 
     public static User newUser(String email) {

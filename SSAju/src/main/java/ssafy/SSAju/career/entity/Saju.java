@@ -80,16 +80,26 @@ public class Saju {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    /** 유형별 요청값과 실제 계산에 쓴 입력 스냅샷(JSON 문자열). */
+    /** 유형별 요청 입력(JSON 문자열). */
     @Column(name = "input_json", columnDefinition = "json", nullable = false)
     private String inputJson;
 
-    /** 검증을 마친 완성 결과 스냅샷(JSON 문자열, 분석 ID 제외). */
+    /** 완성 결과(JSON 문자열, 분석 ID 제외). */
     @Column(name = "result_json", columnDefinition = "json", nullable = false)
     private String resultJson;
 
     @Builder
     public Saju(Long userId, AnalysisType analysisType, Manse manse, String inputJson, String resultJson) {
+        validate(userId, analysisType, manse, inputJson, resultJson);
+        this.userId = userId;
+        this.analysisType = analysisType;
+        this.manse = manse;
+        this.inputJson = inputJson;
+        this.resultJson = resultJson;
+    }
+
+    private static void validate(
+            Long userId, AnalysisType analysisType, Manse manse, String inputJson, String resultJson) {
         if (userId == null) {
             throw new InvalidSajuDataException(ErrorMessageConstants.UNAUTHORIZED.getMessage());
         }
@@ -102,22 +112,5 @@ public class Saju {
         if (inputJson == null || inputJson.isBlank() || resultJson == null || resultJson.isBlank()) {
             throw new InvalidSajuDataException(ErrorMessageConstants.ANALYSIS_SNAPSHOT_REQUIRED.getMessage());
         }
-        this.userId = userId;
-        this.analysisType = analysisType;
-        this.manse = manse;
-        this.inputJson = inputJson;
-        this.resultJson = resultJson;
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof Saju that)) return false;
-        return id != null && id.equals(that.id);
-    }
-
-    @Override
-    public int hashCode() {
-        return getClass().hashCode();
     }
 }

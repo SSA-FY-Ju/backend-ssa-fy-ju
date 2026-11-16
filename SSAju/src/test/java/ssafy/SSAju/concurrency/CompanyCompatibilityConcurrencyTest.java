@@ -15,6 +15,7 @@ import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import ssafy.SSAju.career.caller.CompanyMatchingOpenAICaller;
+import ssafy.SSAju.career.provider.UserProfileProvider;
 import ssafy.SSAju.career.util.ForecastMonthCalculator;
 import ssafy.SSAju.career.util.JobCategoryEnum;
 import ssafy.SSAju.config.ClockConfig;
@@ -33,6 +34,7 @@ import ssafy.SSAju.service.SajuDataService;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -104,6 +106,9 @@ class CompanyCompatibilityConcurrencyTest {
     private ForecastMonthCalculator forecastMonthCalculator;
 
     @Autowired
+    private UserProfileProvider userProfileProvider;
+
+    @Autowired
     private RedissonClient redissonClient;
 
     @MockitoBean
@@ -137,6 +142,10 @@ class CompanyCompatibilityConcurrencyTest {
                 "동시성테스트기업",
                 LocalDate.of(2000, 1, 1), null
         );
+
+        // 이 테스트의 대상은 궁합 행의 중복 방지다. 출생정보 프로필 최초 생성 경합은
+        // UserProfileConcurrencyTest가 다루므로 여기서는 프로필을 미리 만들어 둔다.
+        userProfileProvider.findOrCreate(request.userBirthDate(), LocalTime.of(12, 0));
 
         given(sajuDataService.fetchSajuFromFastAPI(any(), any())).willReturn(fakeFastApiResponse());
         given(companyMatchingOpenAICaller.call(any())).willReturn(fakeNarrativeResponse());

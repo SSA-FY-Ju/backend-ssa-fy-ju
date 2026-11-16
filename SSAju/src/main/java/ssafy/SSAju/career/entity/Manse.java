@@ -1,7 +1,6 @@
 package ssafy.SSAju.career.entity;
 
 import jakarta.persistence.Column;
-import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.FetchType;
@@ -20,8 +19,6 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-import ssafy.SSAju.career.converter.ManseDataConverter;
-import ssafy.SSAju.career.domain.ManseData;
 import ssafy.SSAju.career.enums.ErrorMessageConstants;
 import ssafy.SSAju.exception.InvalidSajuDataException;
 
@@ -30,7 +27,7 @@ import java.time.Instant;
 /**
  * 출생정보(프로필) 하나에 대한 만세력. 같은 생년월일·시각이면 여러 사용자·여러 분석이 공유한다.
  *
- * <p>계산 데이터는 {@link ManseData} 전체를 {@code data_json} 한 컬럼에 담는다. 개별 계산 필드로
+ * <p>만세력 API가 준 JSON을 {@code data_json} 한 컬럼에 그대로 담는다. 개별 계산 필드로
  * 검색·집계하지 않고 언제나 프로필로 찾아 전체를 읽기 때문이다.
  *
  * <p>프로필 참조는 생성 후 바꾸지 않는다 — 이미 저장된 분석 결과가 이 만세력을 통해 "어떤
@@ -56,14 +53,8 @@ public class Manse {
     @JoinColumn(name = "user_profile_id", nullable = false, unique = true)
     private UserProfile userProfile;
 
-    @Convert(converter = ManseDataConverter.class)
     @Column(name = "data_json", columnDefinition = "json", nullable = false)
-    private ManseData data;
-
-    /** 이 만세력의 근거가 된 FastAPI 응답을 받은 시각. */
-    @JdbcTypeCode(SqlTypes.TIMESTAMP)
-    @Column(name = "fetched_at", nullable = false)
-    private Instant fetchedAt;
+    private String dataJson;
 
     @CreatedDate
     @JdbcTypeCode(SqlTypes.TIMESTAMP)
@@ -71,30 +62,18 @@ public class Manse {
     private Instant createdAt;
 
     @Builder
-    public Manse(UserProfile userProfile, ManseData data, Instant fetchedAt) {
+    public Manse(UserProfile userProfile, String dataJson) {
+        validate(userProfile, dataJson);
+        this.userProfile = userProfile;
+        this.dataJson = dataJson;
+    }
+
+    private static void validate(UserProfile userProfile, String dataJson) {
         if (userProfile == null) {
             throw new InvalidSajuDataException(ErrorMessageConstants.SAJU_PROFILE_NULL.getMessage());
         }
-        if (data == null) {
+        if (dataJson == null || dataJson.isBlank()) {
             throw new InvalidSajuDataException(ErrorMessageConstants.MANSE_DATA_REQUIRED.getMessage());
         }
-        if (fetchedAt == null) {
-            throw new InvalidSajuDataException(ErrorMessageConstants.MANSE_DATA_REQUIRED.getMessage());
-        }
-        this.userProfile = userProfile;
-        this.data = data;
-        this.fetchedAt = fetchedAt;
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof Manse that)) return false;
-        return id != null && id.equals(that.id);
-    }
-
-    @Override
-    public int hashCode() {
-        return getClass().hashCode();
     }
 }

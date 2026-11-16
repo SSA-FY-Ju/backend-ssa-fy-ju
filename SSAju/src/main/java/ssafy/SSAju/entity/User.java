@@ -97,11 +97,6 @@ public class User {
         this.userProfile = userProfile;
     }
 
-    /** 기본 출생정보 참조만 해제한다. 공유 프로필과 기존 분석은 그대로 둔다. */
-    public void releaseDefaultProfile() {
-        this.userProfile = null;
-    }
-
     public void updateLastLoginAt() {
         this.lastLoginAt = Instant.now();
     }

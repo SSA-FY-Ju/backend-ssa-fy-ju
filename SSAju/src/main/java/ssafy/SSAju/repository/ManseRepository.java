@@ -11,6 +11,4 @@ import java.util.Optional;
 public interface ManseRepository extends JpaRepository<Manse, Long> {
 
     Optional<Manse> findByUserProfile(UserProfile userProfile);
-
-    Optional<Manse> findByUserProfileId(Long userProfileId);
 }

@@ -1,5 +1,4 @@
 {
-  "schemaVersion": 1,
   "requestContext": {
     "companyName": "테스트기업",
     "targetRole": {"category": "TECH_BACKEND", "detailName": "백엔드 개발자"}

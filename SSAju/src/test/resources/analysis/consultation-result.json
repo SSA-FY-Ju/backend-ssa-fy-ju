@@ -1,5 +1,4 @@
 {
-  "schemaVersion": 1,
   "industries": [
     {"name": "IT/소프트웨어", "reason": "논리적 사고와 체계적 설계 성향에 부합합니다.", "recommendedRoles": ["백엔드 개발", "데이터 엔지니어"]}
   ],

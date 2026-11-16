@@ -11,11 +11,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import ssafy.SSAju.career.converter.AnalysisSnapshotCodec;
-import ssafy.SSAju.career.converter.ManseDataConverter;
-import ssafy.SSAju.career.domain.AnalysisPayload;
-import ssafy.SSAju.career.domain.AnalysisTimeContext;
-import ssafy.SSAju.career.domain.ManseData;
+import ssafy.SSAju.career.converter.CareerJsonObjectMapperSupport;
 import ssafy.SSAju.career.entity.Manse;
 import ssafy.SSAju.career.entity.Saju;
 import ssafy.SSAju.career.entity.UserProfile;
@@ -26,6 +22,7 @@ import ssafy.SSAju.repository.ManseRepository;
 import ssafy.SSAju.repository.SajuRepository;
 import ssafy.SSAju.repository.UserProfileRepository;
 import ssafy.SSAju.repository.UserRepository;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -34,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 새 저장 구조(manse/saju)의 숫자 ID·단일 JSON·필수 FK·유일 제약을 실제 MySQL에서 검증한다.
+ * 새 저장 구조(manse/saju)의 숫자 ID·JSON 원문 저장·필수 FK·유일 제약을 실제 MySQL에서 검증한다.
  *
  * <p>운영 초기화/DDL SQL은 이 테스트에서 실행하지 않는다 — 전환 절차는 운영자 전용 작업이며
  * 여기서는 테스트 전용 DB의 신규 모델만 확인한다.
@@ -56,9 +53,11 @@ class UnifiedAnalysisStorageIntegrationTest {
     @Autowired private ManseRepository manseRepository;
     @Autowired private UserProfileRepository userProfileRepository;
     @Autowired private UserRepository userRepository;
-    @Autowired private AnalysisSnapshotCodec snapshotCodec;
 
-    private final ManseDataConverter manseDataConverter = new ManseDataConverter();
+    /** MySQL JSON 컬럼은 키 순서·공백을 정규화하므로 문자열이 아니라 JSON 트리로 비교한다. */
+    private static final ObjectMapper MAPPER = CareerJsonObjectMapperSupport.mapper();
+
+    private static final String SAJU_INPUT_JSON = "{\"birthDate\": \"1995-03-20\", \"birthTime\": \"09:15\"}";
 
     private User owner;
     private UserProfile profile;
@@ -76,51 +75,19 @@ class UnifiedAnalysisStorageIntegrationTest {
                 UnifiedAnalysisTestSupport.newProfile(LocalDate.of(1995, 3, 20), LocalTime.of(9, 15)));
         manse = manseRepository.saveAndFlush(Manse.builder()
                 .userProfile(profile)
-                .data(UnifiedAnalysisTestSupport.manseData())
-                .fetchedAt(UnifiedAnalysisTestSupport.FIXED_INSTANT)
+                .dataJson(UnifiedAnalysisTestSupport.manseDataJson())
                 .build());
     }
 
     @Test
-    @DisplayName("만세력 data_json 한 컬럼에 전 필드가 왕복 저장된다")
-    void shouldRoundTripEveryManseDataField() {
-        // Given
-        ManseData expected = UnifiedAnalysisTestSupport.manseData();
-
+    @DisplayName("만세력 JSON은 data_json 한 컬럼에 그대로 저장되고 같은 내용으로 읽힌다")
+    void shouldStoreManseJsonAsIs() {
         // When
-        ManseData reloaded = manseRepository.findById(manse.getId()).orElseThrow().getData();
+        String reloaded = manseRepository.findById(manse.getId()).orElseThrow().getDataJson();
 
         // Then
-        assertThat(reloaded).isEqualTo(expected);
-        assertThat(reloaded.solarCorrection()).isEqualTo(expected.solarCorrection());
-        assertThat(reloaded.tenGodHiddenStemAnalysis()).isEqualTo(expected.tenGodHiddenStemAnalysis());
-        assertThat(reloaded.heavenlyStems()).containsExactlyElementsOf(expected.heavenlyStems());
-        assertThat(reloaded.earthlyBranches()).containsExactlyElementsOf(expected.earthlyBranches());
-    }
-
-    @Test
-    @DisplayName("지원하지 않는 만세력 스키마 버전은 읽기 단계에서 거부된다")
-    void shouldRejectUnsupportedManseSchemaVersion() {
-        // Given
-        String unsupported = UnifiedAnalysisTestSupport.readFixture(
-                UnifiedAnalysisTestSupport.MANSE_DATA_FIXTURE).replace("\"schemaVersion\": 1", "\"schemaVersion\": 2");
-
-        // When / Then
-        assertThatThrownBy(() -> manseDataConverter.convertToEntityAttribute(unsupported))
-                .isInstanceOf(InvalidSajuDataException.class);
-    }
-
-    @Test
-    @DisplayName("필수값이 빠진 만세력 JSON은 읽기 단계에서 거부된다")
-    void shouldRejectManseDataMissingRequiredValues() {
-        // Given: 천간이 4개가 아닌 손상된 저장값
-        String damaged = UnifiedAnalysisTestSupport.readFixture(
-                        UnifiedAnalysisTestSupport.MANSE_DATA_FIXTURE)
-                .replace("[\"庚\", \"甲\", \"己\", \"丁\"]", "[\"庚\", \"甲\", \"己\"]");
-
-        // When / Then
-        assertThatThrownBy(() -> manseDataConverter.convertToEntityAttribute(damaged))
-                .isInstanceOf(InvalidSajuDataException.class);
+        assertThat(MAPPER.readTree(reloaded))
+                .isEqualTo(MAPPER.readTree(UnifiedAnalysisTestSupport.manseDataJson()));
     }
 
     @Test
@@ -134,8 +101,7 @@ class UnifiedAnalysisStorageIntegrationTest {
         // When / Then: 같은 프로필의 두 번째 만세력
         assertThatThrownBy(() -> manseRepository.saveAndFlush(Manse.builder()
                 .userProfile(profile)
-                .data(UnifiedAnalysisTestSupport.manseData())
-                .fetchedAt(UnifiedAnalysisTestSupport.FIXED_INSTANT)
+                .dataJson(UnifiedAnalysisTestSupport.manseDataJson())
                 .build()))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
@@ -148,7 +114,7 @@ class UnifiedAnalysisStorageIntegrationTest {
                     .userId(owner.getId())
                     .analysisType(type)
                     .manse(null)
-                    .inputJson(sajuInputJson())
+                    .inputJson(SAJU_INPUT_JSON)
                     .resultJson(sajuResultJson())
                     .build())
                     .isInstanceOf(InvalidSajuDataException.class);
@@ -159,7 +125,7 @@ class UnifiedAnalysisStorageIntegrationTest {
     @DisplayName("같은 입력을 반복 저장해도 각각 다른 숫자 ID로 남는다")
     void shouldAssignNewNumericIdForEveryIdenticalRequest() {
         // Given
-        String inputJson = sajuInputJson();
+        String inputJson = SAJU_INPUT_JSON;
         String resultJson = sajuResultJson();
 
         // When
@@ -175,8 +141,8 @@ class UnifiedAnalysisStorageIntegrationTest {
     }
 
     @Test
-    @DisplayName("세 유형의 결과 스냅샷이 유형별 record로 왕복된다")
-    void shouldRoundTripResultSnapshotForEveryType() {
+    @DisplayName("세 유형의 입력·결과 JSON이 그대로 저장되고 같은 내용으로 읽힌다")
+    void shouldStoreInputAndResultJsonAsIsForEveryType() {
         // Given
         String consultationJson = UnifiedAnalysisTestSupport.readFixture(
                 UnifiedAnalysisTestSupport.CONSULTATION_RESULT_FIXTURE);
@@ -184,22 +150,15 @@ class UnifiedAnalysisStorageIntegrationTest {
                 UnifiedAnalysisTestSupport.COMPATIBILITY_RESULT_FIXTURE);
 
         // When
-        Long sajuId = saveSaju(AnalysisType.SAJU, sajuInputJson(), sajuResultJson());
-        Long consultationId = saveSaju(AnalysisType.CAREER_CONSULTATION, sajuInputJson(), consultationJson);
-        Long compatibilityId = saveSaju(AnalysisType.COMPANY_COMPATIBILITY, sajuInputJson(), compatibilityJson);
+        Long sajuId = saveSaju(AnalysisType.SAJU, SAJU_INPUT_JSON, sajuResultJson());
+        Long consultationId = saveSaju(AnalysisType.CAREER_CONSULTATION, SAJU_INPUT_JSON, consultationJson);
+        Long compatibilityId = saveSaju(AnalysisType.COMPANY_COMPATIBILITY, SAJU_INPUT_JSON, compatibilityJson);
 
         // Then
-        assertThat(snapshotCodec.readResult(AnalysisType.SAJU, resultJsonOf(sajuId)))
-                .isInstanceOf(AnalysisPayload.SajuResultData.class);
-        assertThat(snapshotCodec.readResult(AnalysisType.CAREER_CONSULTATION, resultJsonOf(consultationId)))
-                .isInstanceOf(AnalysisPayload.ConsultationResultData.class);
-        assertThat(snapshotCodec.readResult(AnalysisType.COMPANY_COMPATIBILITY, resultJsonOf(compatibilityId)))
-                .isInstanceOf(AnalysisPayload.CompatibilityResultData.class);
-
-        AnalysisPayload.Input input = snapshotCodec.readInput(AnalysisType.SAJU, inputJsonOf(sajuId));
-        assertThat(input).isInstanceOf(AnalysisPayload.SajuInput.class);
-        assertThat(((AnalysisPayload.SajuInput) input).birthDate()).isEqualTo(LocalDate.of(1995, 3, 20));
-        assertThat(((AnalysisPayload.SajuInput) input).birthTime()).isEqualTo(LocalTime.of(9, 15));
+        assertThat(MAPPER.readTree(resultJsonOf(sajuId))).isEqualTo(MAPPER.readTree(sajuResultJson()));
+        assertThat(MAPPER.readTree(resultJsonOf(consultationId))).isEqualTo(MAPPER.readTree(consultationJson));
+        assertThat(MAPPER.readTree(resultJsonOf(compatibilityId))).isEqualTo(MAPPER.readTree(compatibilityJson));
+        assertThat(MAPPER.readTree(inputJsonOf(sajuId))).isEqualTo(MAPPER.readTree(SAJU_INPUT_JSON));
     }
 
     @Test
@@ -240,12 +199,6 @@ class UnifiedAnalysisStorageIntegrationTest {
 
     private String inputJsonOf(Long sajuId) {
         return sajuRepository.findById(sajuId).orElseThrow().getInputJson();
-    }
-
-    private String sajuInputJson() {
-        AnalysisTimeContext time = AnalysisTimeContext.from(UnifiedAnalysisTestSupport.fixedClock());
-        return snapshotCodec.writeInput(AnalysisType.SAJU,
-                AnalysisPayload.SajuInput.of(LocalDate.of(1995, 3, 20), LocalTime.of(9, 15), time));
     }
 
     private String sajuResultJson() {
