@@ -16,6 +16,8 @@ import ssafy.SSAju.career.entity.Manse;
 import ssafy.SSAju.career.entity.Saju;
 import ssafy.SSAju.career.entity.UserProfile;
 import ssafy.SSAju.career.enums.AnalysisType;
+import ssafy.SSAju.career.validator.SajuValidator;
+import ssafy.SSAju.dto.external.FastAPIResponse;
 import ssafy.SSAju.entity.User;
 import ssafy.SSAju.exception.InvalidSajuDataException;
 import ssafy.SSAju.repository.ManseRepository;
@@ -28,6 +30,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -88,6 +91,25 @@ class UnifiedAnalysisStorageIntegrationTest {
         // Then
         assertThat(MAPPER.readTree(reloaded))
                 .isEqualTo(MAPPER.readTree(UnifiedAnalysisTestSupport.manseDataJson()));
+    }
+
+    @Test
+    @DisplayName("저장된 만세력 원문 JSON은 FastAPIResponse로 읽혀 분석 입력으로 쓸 수 있다")
+    void shouldReadStoredManseJsonAsFastApiResponse() {
+        // Given
+        String stored = manseRepository.findById(manse.getId()).orElseThrow().getDataJson();
+
+        // When
+        FastAPIResponse sajuData = MAPPER.readValue(stored, FastAPIResponse.class);
+
+        // Then
+        assertThat(sajuData.heavenlyStems()).containsExactly("庚", "甲", "己", "丁");
+        assertThat(sajuData.earthlyBranches()).containsExactly("午", "戌", "未", "寅");
+        assertThat(sajuData.fiveElements()).containsEntry("火", 3).containsEntry("水", 0);
+        assertThat(sajuData.dayPillar()).isEqualTo("己未");
+        assertThat(sajuData.solarCorrection()).containsEntry("applied", true);
+        assertThatCode(() -> new SajuValidator().validateWithFiveElements(sajuData))
+                .doesNotThrowAnyException();
     }
 
     @Test
