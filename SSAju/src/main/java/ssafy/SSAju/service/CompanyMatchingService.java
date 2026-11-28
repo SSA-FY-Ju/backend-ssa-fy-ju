@@ -12,6 +12,7 @@ import ssafy.SSAju.career.entity.CompanyCompatibility;
 import ssafy.SSAju.career.entity.UserProfile;
 import ssafy.SSAju.career.enums.SajuPillarIndex;
 import ssafy.SSAju.career.provider.UserProfileProvider;
+import ssafy.SSAju.career.util.AnalysisConstants;
 import ssafy.SSAju.career.util.AnalysisResponseBuilder;
 import ssafy.SSAju.career.util.CompatibilityScoreCalculator;
 import ssafy.SSAju.career.util.HiddenStemCalculator;
@@ -58,7 +59,6 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class CompanyMatchingService {
 
-    private static final LocalTime DEFAULT_BIRTH_TIME = LocalTime.of(12, 0);
     private static final LocalDate MIN_SUPPORTED_DATE = LocalDate.of(1900, 1, 1);
 
     private final SajuDataService sajuDataService;
@@ -211,7 +211,7 @@ public class CompanyMatchingService {
 
         LocalDate companyDate = resolveCompanyFoundingDate(request);
         LocalTime companyTime = request.companyFoundingTime() != null
-                ? request.companyFoundingTime() : DEFAULT_BIRTH_TIME;
+                ? request.companyFoundingTime() : AnalysisConstants.DEFAULT_BIRTH_TIME;
 
         FastAPIResponse companySaju = sajuDataService.fetchSajuFromFastAPI(companyDate, companyTime);
         sajuValidator.validate(companySaju);
@@ -225,7 +225,7 @@ public class CompanyMatchingService {
     }
 
     private LocalTime resolveUserBirthTime(CompatibilityRequest request) {
-        return request.userBirthTime() != null ? request.userBirthTime() : DEFAULT_BIRTH_TIME;
+        return request.userBirthTime() != null ? request.userBirthTime() : AnalysisConstants.DEFAULT_BIRTH_TIME;
     }
 
     /**

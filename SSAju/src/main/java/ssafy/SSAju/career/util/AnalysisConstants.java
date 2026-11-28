@@ -1,5 +1,7 @@
 package ssafy.SSAju.career.util;
 
+import java.time.LocalTime;
+
 /**
  * 궁합 분석 전반에서 사용되는 상수 모음.
  * <p>
@@ -20,6 +22,13 @@ public final class AnalysisConstants {
 
     /** 점수 최소값 */
     public static final int MIN_SCORE = 0;
+
+    // ─────────────────────────────────────────
+    // 출생·설립 시각 기본값
+    // ─────────────────────────────────────────
+
+    /** 사용자 출생 시각·기업 설립 시각이 없을 때 사용하는 기본 시각 */
+    public static final LocalTime DEFAULT_BIRTH_TIME = LocalTime.of(12, 0);
 
     // ─────────────────────────────────────────
     // 분석 분류 임계값
