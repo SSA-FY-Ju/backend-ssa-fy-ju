@@ -1,0 +1,12 @@
+{
+  "heavenlyStems": ["庚", "甲", "己", "丁"],
+  "earthlyBranches": ["午", "戌", "未", "寅"],
+  "fiveElements": {"木": 2, "火": 3, "土": 3, "金": 1, "水": 0},
+  "yearPillar": "庚午",
+  "monthPillar": "甲戌",
+  "dayPillar": "己未",
+  "hourPillar": "丁寅",
+  "birthTime": "09:15",
+  "birthDate": "1995-03-20",
+  "solarCorrection": {"applied": true, "offsetMinutes": -32}
+}

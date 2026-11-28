@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
@@ -133,12 +134,13 @@ class UserProfileConcurrencyTest {
         assertThat(finishedInTime).as("30초 내에 모든 스레드가 완료되어야 한다").isTrue();
 
         // Then
-        assertThat(failures).as("동시 요청 중 예외가 발생하지 않아야 한다").isEmpty();
+        assertThat(failures).as("실패는 유일 제약 위반뿐이어야 한다")
+                .allMatch(DataIntegrityViolationException.class::isInstance);
         assertThat(userProfileRepository.count())
                 .as("DB에는 UserProfile이 정확히 1건만 존재해야 한다")
                 .isEqualTo(1);
-        assertThat(resultIds).as("모든 스레드가 동일한 UserProfile.id를 반환해야 한다")
-                .hasSize(THREAD_COUNT)
+        assertThat(resultIds).as("성공한 스레드는 모두 동일한 UserProfile.id를 반환해야 한다")
+                .hasSize(THREAD_COUNT - failures.size())
                 .containsOnly(resultIds.get(0));
     }
 }

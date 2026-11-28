@@ -6,7 +6,11 @@
 
 **입력 문서**: [명세](spec.md), [구현 계획](plan.md), [설계 결정](research.md), [데이터 모델](data-model.md), [API 계약](contracts/api.md), [저장 계약](contracts/storage.md), [전환 절차](quickstart.md).
 
-**상태**: 작업 생성만 완료했다. 아래 항목은 모두 미완료이며 애플리케이션 코드·DB·SQL 실행·배포·커밋은 수행하지 않았다.
+**상태**: PR #54의 최신 커밋 `4241d84` 기준으로 완료가 확인된 T002·T003·T004만 체크했다. 닫힌 후속 PR #55~#62 및 로컬 미커밋 구현은 완료 근거에서 제외한다. 체크는 승인·머지·운영 반영을 뜻하지 않는다.
+
+**리뷰 반영**: #54의 JSON 원문 저장·파생 날짜 계산·생성 경합 예외 전파·사용자 행 잠금 제거 방향에 맞춰 작업 설명을 정리했다. 불필요해진 T005·T006은 삭제하고 다른 작업 ID는 유지한다. 요청·외부 응답 검증과 소유권 검사, 탈퇴 DB 변경의 원자성은 유지한다. 다른 설계 문서와 로컬 DDL의 동기화는 T074에서 수행한다.
+
+**검증 근거**: 최신 GitHub diff와 리뷰를 대조했다. PR 본문에는 전체 테스트 396건 통과가 보고돼 있으나 이번 문서 수정에서 테스트를 재실행하지 않았다. 운영 작업 T075~T079는 모두 미체크다.
 
 **테스트**: 명세 FR-015와 SC-001~014가 런타임 검증을 명시하므로 테스트 작업을 포함한다. 각 시나리오의 테스트를 먼저 작성해 기존 동작에서 실패함을 확인하고 구현 후 통과시킨다. 운영 초기화/DDL SQL용 runner·이관 통합 테스트는 만들지 않는다.
 
@@ -31,26 +35,24 @@
 **독립 검증**: Java 21·Gradle·Docker 사용 조건과 기존 테스트 기준을 기록하고 합성 자료로만 테스트를 준비한다.
 
 - [ ] T001 `SSAju/build.gradle`, `SSAju/gradle/wrapper/gradle-wrapper.properties`와 `specs/007-unify-saju-analysis/quickstart.md`를 기준으로 Java 21·기존 MySQL/Redis Testcontainers·외부 API stub·테스트 명령을 확인하고 구현 시작 시 기존 테스트 결과를 `specs/007-unify-saju-analysis/local/implementation-checks.md`에 기록한다. 실제 운영 DB나 외부 분석 API는 호출하지 않는다.
-- [ ] T002 [P] 세 유형의 ID 없는 완성 스냅샷과 만세력·고정 시각에 대한 합성 자료를 `SSAju/src/test/resources/analysis/manse-data.json`, `SSAju/src/test/resources/analysis/saju-result.json`, `SSAju/src/test/resources/analysis/consultation-result.json`, `SSAju/src/test/resources/analysis/compatibility-result.json`에 작성한다. 실제 개인정보와 과거 DB 원본을 넣지 않는다.
-- [ ] T003 [P] 기존 `SSAju/src/test/java/ssafy/SSAju/integration/CareerResultJsonStorageIntegrationTest.java`와 `SSAju/src/test/java/ssafy/SSAju/concurrency/RedisTestSupport.java`의 패턴으로 `SSAju/src/test/java/ssafy/SSAju/integration/UnifiedAnalysisTestSupport.java`를 준비한다. 외부 API 격리·고정 Clock·합성 사용자/공유 프로필·MySQL/Redis 설정을 재사용하고 테스트 전용 DB만 사용한다. Redis 초기화는 StringRedisTemplate 또는 RedisConnectionFactory를 통한 Spring Data Redis 방식으로 작성하며 RedissonClient 초기화 패턴을 복사하지 않는다.
+- [x] T002 [P] 세 유형의 ID 없는 완성 스냅샷과 만세력·고정 시각에 대한 합성 자료를 `SSAju/src/test/resources/analysis/manse-data.json`, `SSAju/src/test/resources/analysis/saju-result.json`, `SSAju/src/test/resources/analysis/consultation-result.json`, `SSAju/src/test/resources/analysis/compatibility-result.json`에 작성한다. 실제 개인정보와 과거 DB 원본을 넣지 않는다.
+- [x] T003 [P] 기존 `SSAju/src/test/java/ssafy/SSAju/integration/CareerResultJsonStorageIntegrationTest.java`와 `SSAju/src/test/java/ssafy/SSAju/concurrency/RedisTestSupport.java`의 패턴으로 `SSAju/src/test/java/ssafy/SSAju/integration/UnifiedAnalysisTestSupport.java`를 준비한다. 외부 API 격리·고정 Clock·합성 사용자/공유 프로필·MySQL/Redis 설정을 재사용하고 테스트 전용 DB만 사용한다. Redis 초기화는 StringRedisTemplate 또는 RedisConnectionFactory를 통한 Spring Data Redis 방식으로 작성하며 RedissonClient 초기화 패턴을 복사하지 않는다.
 
 **완료 기준**: 위 독립 검증의 실제 결과를 확인한 뒤 관련 체크박스를 표시한다. 문서 존재만으로 구현·운영 검증을 완료 처리하지 않는다.
 
 ## 단계 2: 공통 기반
 
-**목표**: 신규 저장 구조·typed JSON·시간 문맥·사용자 쓰기 경계를 마련한다. 이후 모든 시나리오는 이 기반에 의존한다.
+**목표**: 신규 JSON 원문 저장 구조·시간 문맥·기본 프로필 참조를 마련한다. 이후 모든 시나리오는 이 기반에 의존한다.
 
 **독립 검증**: 새 저장 모델의 숫자 ID·JSON·필수 FK·유일 제약을 테스트 DB에서 검증한다. 운영 초기화나 DDL은 실행하지 않는다.
 
-- [ ] T004 [P] `SSAju/src/main/java/ssafy/SSAju/career/domain/AnalysisTimeContext.java`에 요청당 한 번 확정하는 analysisDate/year/month/targetMonths 불변 record를 추가한다. 쿼터 usageDate는 이 문맥으로 대체하지 않는다.
-- [ ] T005 [P] `SSAju/src/main/java/ssafy/SSAju/career/domain/ManseData.java`와 `SSAju/src/main/java/ssafy/SSAju/career/converter/ManseDataConverter.java`에 schemaVersion=1·기둥·천간/지지 각 4개·일간/오행·선택 태양 보정·기존 TenGodHiddenStemAnalysis를 하나의 typed JSON으로 구현한다. 기존 `SSAju/src/main/java/ssafy/SSAju/career/converter/CareerJsonObjectMapperSupport.java`를 재사용하며 필수값·길이·허용값 검증을 유지한다.
-- [ ] T006 [P] `SSAju/src/main/java/ssafy/SSAju/career/domain/AnalysisPayload.java`와 `SSAju/src/main/java/ssafy/SSAju/career/converter/AnalysisSnapshotCodec.java`에 세 유형별 입력/결과 record와 schemaVersion=1 codec을 추가한다. `specs/007-unify-saju-analysis/contracts/storage.md`의 모든 중첩 필드·요청값/실제 정규화 값·요약을 포함하고 결과 JSON에는 분석 ID를 중복 저장하지 않는다.
-- [ ] T007 `SSAju/src/main/java/ssafy/SSAju/career/entity/Manse.java`와 `SSAju/src/main/java/ssafy/SSAju/repository/ManseRepository.java`를 추가한다. 프로필 FK NOT NULL·UNIQUE, data_json 하나, NOT NULL fetched_at/created_at을 두고 프로필 참조는 생성 후 변경하지 않는다. T005에 의존한다.
-- [ ] T008 `SSAju/src/main/java/ssafy/SSAju/career/entity/Saju.java`와 `SSAju/src/main/java/ssafy/SSAju/repository/SajuRepository.java`를 추가한다. BIGINT AUTO_INCREMENT·Java Long·직접 소유자·유형·NOT NULL manse_id·created_at·입력/결과 JSON과 네 목록 인덱스를 매핑하고 중복 프로필 FK·history_at·결과 유일 제약·진행 상태를 두지 않는다. BIGINT ID/enum VARCHAR/신규 시각 DATETIME(6)·UTC는 로컬 DDL과 맞춘다. `SSAju/src/main/resources/application.yaml`에 spring.jpa.properties.hibernate.jdbc.time_zone=UTC를 명시하고 신규 Instant는 JDBC TIMESTAMP로 매핑한다. T007·T006에 의존한다.
-- [ ] T009 `SSAju/src/main/java/ssafy/SSAju/entity/User.java`에 NULL 허용·non-unique 기본 프로필 FK를 추가하고 `SSAju/src/main/java/ssafy/SSAju/career/entity/UserProfile.java`의 출생정보 불변·출생일시 유일 제약을 유지한다. `SSAju/src/main/java/ssafy/SSAju/repository/UserRepository.java`에 짧은 쓰기 구간의 사용자 행 잠금·활성 상태 확인 경로를 마련한다. 공유 자료에 삭제 연쇄 전파를 두지 않는다.
-- [ ] T010 `SSAju/src/main/java/ssafy/SSAju/career/provider/ManseProvider.java`, `SSAju/src/main/java/ssafy/SSAju/service/ManseWriteService.java`, `SSAju/src/main/java/ssafy/SSAju/career/provider/UserProfileProvider.java`에서 프로필/만세력 조회·최초 생성을 구현한다. `SSAju/src/main/java/ssafy/SSAju/service/SajuDataService.java`의 FastAPI 및 공통 계산은 락·트랜잭션 밖에서 수행하고 기초 저장만 짧게 처리한다. 프로필·만세력에는 분산락을 사용하지 않으며 UserProfileProvider의 기존 @DistributedLock을 제거한다. 동시 최초 요청의 외부 호출 중복은 허용한다. 알려진 유일 제약 경합만 실패 트랜잭션 종료 후 정본 재조회로 수렴시키고 다른 오류는 전파한다. T007·T009에 의존한다.
-- [ ] T011 `SSAju/src/main/java/ssafy/SSAju/career/strategy/AnalysisStrategy.java`에 type/inputType/validateInput/analyze/validateResult 계약을 추가하며 analyze 인자에 AnalysisTimeContext를 처음부터 포함한다. 기존 세 AnalysisType·요청 DTO·검증을 사용하고 인증·쿼터·저장을 전략에 넣지 않는다. T004·T006·T010에 의존한다.
-- [ ] T012 `SSAju/src/test/java/ssafy/SSAju/integration/UnifiedAnalysisStorageIntegrationTest.java`에서 모든 유형 manse 필수·BIGINT 자동 증가 ID·단일 만세력 JSON 전 필드 왕복·잘못된 버전/필수값 거부·프로필/만세력 유일 제약·기본 FK NULL/non-unique·결과 중복 입력 허용을 검증한다. 테스트용 신규 모델만 확인하며 운영 초기화 SQL을 자동 실행하는 테스트는 만들지 않는다. T008·T011 완료 후 실행한다.
+- [x] T004 [P] `SSAju/src/main/java/ssafy/SSAju/career/domain/AnalysisTimeContext.java`에 요청당 한 번 확정하는 analysisDate 불변 record를 추가하고 연·월·대상 월은 필요할 때 계산한다. 쿼터 usageDate는 이 문맥으로 대체하지 않는다.
+- [ ] T007 `SSAju/src/main/java/ssafy/SSAju/career/entity/Manse.java`와 `SSAju/src/main/java/ssafy/SSAju/repository/ManseRepository.java`를 추가한다. 프로필 FK NOT NULL·UNIQUE, JSON 원문 문자열을 담는 data_json 하나, NOT NULL created_at을 두고 프로필 참조는 생성 후 변경하지 않는다. 생성자 필수값 검증은 validate로 분리한다.
+- [ ] T008 `SSAju/src/main/java/ssafy/SSAju/career/entity/Saju.java`와 `SSAju/src/main/java/ssafy/SSAju/repository/SajuRepository.java`를 추가한다. BIGINT AUTO_INCREMENT·Java Long·직접 소유자·유형·NOT NULL manse_id·created_at·입력/결과 JSON과 네 목록 인덱스를 매핑하고 중복 프로필 FK·history_at·결과 유일 제약·진행 상태를 두지 않는다. BIGINT ID/enum VARCHAR/신규 시각 DATETIME(6)·UTC는 로컬 DDL과 맞춘다. `SSAju/src/main/resources/application.yaml`에 spring.jpa.properties.hibernate.jdbc.time_zone=UTC를 명시하고 신규 Instant는 JDBC TIMESTAMP로 매핑한다. T007에 의존한다.
+- [ ] T009 `SSAju/src/main/java/ssafy/SSAju/entity/User.java`에 NULL 허용·non-unique 기본 프로필 FK와 참조 교체 메서드를 추가하고 `SSAju/src/main/java/ssafy/SSAju/career/entity/UserProfile.java`의 출생정보 불변·출생일시 유일 제약을 유지한다. 공유 자료에 삭제 연쇄 전파를 두지 않는다.
+- [ ] T010 `SSAju/src/main/java/ssafy/SSAju/career/provider/UserProfileProvider.java`에서 프로필 조회·최초 생성을 처리하고 기존 @DistributedLock을 제거한다. 만세력 조회·최초 생성은 분석 실행 경로에서 `SSAju/src/main/java/ssafy/SSAju/repository/ManseRepository.java`와 `SSAju/src/main/java/ssafy/SSAju/service/SajuDataService.java`를 사용한다. FastAPI 및 공통 계산은 트랜잭션 밖에서 수행하고 JSON 원문 저장만 짧게 처리한다. 프로필·만세력의 중복은 DB 유일 제약으로 막고 경합을 포함한 저장 오류는 전파한다. 동시 최초 요청의 외부 호출 중복은 허용한다. T007·T009에 의존한다.
+- [ ] T011 `SSAju/src/main/java/ssafy/SSAju/career/strategy/AnalysisStrategy.java`에 type/inputType/validateInput/analyze/validateResult 계약을 추가하며 analyze 인자에 AnalysisTimeContext를 처음부터 포함한다. 기존 세 AnalysisType·요청 DTO·검증을 사용하고 인증·쿼터·저장을 전략에 넣지 않는다. T004·T010에 의존한다.
+- [ ] T012 `SSAju/src/test/java/ssafy/SSAju/integration/UnifiedAnalysisStorageIntegrationTest.java`에서 모든 유형 manse 필수·BIGINT 자동 증가 ID·만세력 및 세 유형 입력/결과 JSON 원문 저장·조회·프로필/만세력 유일 제약·기본 FK NULL/non-unique·결과 중복 입력 허용을 검증한다. 테스트용 신규 모델만 확인하며 운영 초기화 SQL을 자동 실행하는 테스트는 만들지 않는다. T008·T009 완료 후 실행한다.
 
 **완료 기준**: 위 독립 검증의 실제 결과를 확인한 뒤 관련 체크박스를 표시한다. 문서 존재만으로 구현·운영 검증을 완료 처리하지 않는다.
 
@@ -62,16 +64,16 @@
 
 ### 먼저 작성할 테스트
 
-- [ ] T013 [P] [US1] `SSAju/src/test/java/ssafy/SSAju/service/AnalysisServiceTest.java`와 `SSAju/src/test/java/ssafy/SSAju/service/SajuWriteServiceTest.java`에 반복 입력·전략 선택·직접 소유자·커밋 전 실패/커밋 후 응답 실패·외부 호출 중 트랜잭션 부재·최종 쓰기의 활성 사용자 검사를 먼저 작성한다. 기존 쿼터 호출은 유형별 정책대로 검증한다.
+- [ ] T013 [P] [US1] `SSAju/src/test/java/ssafy/SSAju/service/AnalysisServiceTest.java`와 `SSAju/src/test/java/ssafy/SSAju/service/SajuWriteServiceTest.java`에 반복 입력·전략 선택·직접 소유자·커밋 전 실패/커밋 후 응답 실패·외부 호출 중 트랜잭션 부재·탈퇴 후 분석 보존 테스트를 먼저 작성한다. 기존 쿼터 호출은 유형별 정책대로 검증한다.
 - [ ] T014 [P] [US1] `SSAju/src/test/java/ssafy/SSAju/controller/CareerTimingControllerTest.java`, `SSAju/src/test/java/ssafy/SSAju/controller/ConsultationControllerTest.java`, `SSAju/src/test/java/ssafy/SSAju/controller/CompatibilityControllerTest.java`에 기존 세 POST 경로·HTTP 200·ApiResponse·숫자 ID 필드·반복 입력의 신규 결과·미인증 거부 계약 테스트를 먼저 작성한다.
 - [ ] T015 [P] [US1] `SSAju/src/test/java/ssafy/SSAju/concurrency/UnifiedAnalysisConcurrencyTest.java`, `SSAju/src/test/java/ssafy/SSAju/concurrency/ManseConcurrencyTest.java`, 기존 `SSAju/src/test/java/ssafy/SSAju/concurrency/UserProfileConcurrencyTest.java`에 같은 입력 동시 성공의 결과 분리와 공유 기초 중복 방지 검증을 먼저 작성한다. 외부 호출 횟수의 완전한 중복 제거는 요구하지 않는다.
 
 ### 구현·통합·검증
 
-- [ ] T016 [US1] `SSAju/src/main/java/ssafy/SSAju/service/SajuWriteService.java`에서 typed 스냅샷을 검증하고 사용자 행 잠금·활성 확인 후 새 숫자 ID 결과 하나를 짧은 별도 트랜잭션으로 커밋한다. 실제 선택한 만세력을 저장하고 프로필은 manse를 경유한다. 결과 갱신·병합·유일 제약 경합 승자 반환은 구현하지 않는다.
+- [ ] T016 [US1] `SSAju/src/main/java/ssafy/SSAju/service/SajuWriteService.java`에서 완성된 입력·결과 JSON 원문을 새 숫자 ID 결과 하나로 짧은 별도 트랜잭션에 커밋한다. 실제 선택한 만세력을 저장하고 프로필은 manse를 경유한다. 결과 갱신·병합은 구현하지 않는다.
 - [ ] T017 [P] [US1] `SSAju/src/main/java/ssafy/SSAju/career/strategy/SajuAnalysisStrategy.java`에서 저장 만세력과 `SSAju/src/main/java/ssafy/SSAju/career/provider/SajuAnalysisFacade.java`의 공통 계산을 사용해 요청별 favoredPeriod/confidenceScore/reasoning을 생성·검증한다. 최종 해석을 manse에 저장하지 않는다. T016 이후 다른 유형 전략과 병렬 작성할 수 있다. T011 계약의 AnalysisTimeContext를 받아 최초 문맥으로 계산하고 caller/mapper에 전달한다.
 - [ ] T018 [P] [US1] `SSAju/src/main/java/ssafy/SSAju/career/strategy/ConsultationAnalysisStrategy.java`에서 기존 ConsultationOpenAICaller·ConsultationMapper·공통 계산을 재사용해 새 컨설팅을 수행하고 사주 프로필 전체·관운 tuple·모델·analysisSummary를 포함한 완성 스냅샷을 만든다. 별도 SAJU 행을 생성하지 않는다. T016 이후 다른 유형 전략과 병렬 작성할 수 있다. T011 계약의 AnalysisTimeContext를 받아 최초 문맥으로 계산하고 caller/mapper에 전달한다.
-- [ ] T019 [P] [US1] `SSAju/src/main/java/ssafy/SSAju/career/strategy/CompanyCompatibilityAnalysisStrategy.java`에서 기존 회사 조회·점수 계산·CompanyMatchingOpenAICaller·AnalysisResponseBuilder를 재사용해 새 궁합을 수행한다. 요청값과 실제 회사/출생 입력·취득 경로 및 완결된 결과를 저장하고 별도 SAJU 행은 생성하지 않는다. T016 이후 다른 유형 전략과 병렬 작성할 수 있다. T011 계약의 AnalysisTimeContext를 받아 최초 문맥으로 계산하고 caller/mapper에 전달한다.
+- [ ] T019 [P] [US1] `SSAju/src/main/java/ssafy/SSAju/career/strategy/CompanyCompatibilityAnalysisStrategy.java`에서 기존 회사 조회·점수 계산·CompanyMatchingOpenAICaller·AnalysisResponseBuilder를 재사용해 새 궁합을 수행한다. 요청값과 실제 회사/출생 입력 및 완결된 결과를 저장하고 별도 SAJU 행은 생성하지 않는다. T016 이후 다른 유형 전략과 병렬 작성할 수 있다. T011 계약의 AnalysisTimeContext를 받아 최초 문맥으로 계산하고 caller/mapper에 전달한다.
 - [ ] T020 [US1] `SSAju/src/main/java/ssafy/SSAju/service/AnalysisService.java`에서 인증·유형별 입력 검증·불변 시간 문맥→해당 유형 쿼터→기초 확보→전략 실행/검증→별도 저장 프록시 호출 순서를 구현한다. 외부 I/O는 비트랜잭션이며 기존 DailyApiUsageService를 사용해 커밋 전 실패만 원래 날짜로 보상한다. 결과 캐시·요청 합치기·결과 단위 락·완료 상태 경로를 사용하지 않는다. T017·T018·T019에 의존한다.
 - [ ] T021 [US1] `SSAju/src/main/java/ssafy/SSAju/controller/CareerTimingController.java`, `SSAju/src/main/java/ssafy/SSAju/controller/ConsultationController.java`, `SSAju/src/main/java/ssafy/SSAju/controller/CompatibilityController.java`를 AnalysisService로 연결하고 `SSAju/src/main/java/ssafy/SSAju/dto/response/CareerTimingResponse.java`, `SSAju/src/main/java/ssafy/SSAju/dto/response/ConsultationResponse.java`, `SSAju/src/main/java/ssafy/SSAju/dto/response/CompatibilityResponse.java`의 기존 ID 필드명과 Long/JSON 숫자 타입을 유지한다. 새 saju의 ID를 반환하도록 `SSAju/src/main/java/ssafy/SSAju/career/mapper/ConsultationMapper.java`, `SSAju/src/main/java/ssafy/SSAju/service/CareerFortuneService.java`, `SSAju/src/main/java/ssafy/SSAju/service/CompatibilityChildReadService.java` 및 응답 생성자 호출/테스트 fixture를 새 저장 경로에 맞춘다. 이 작업은 과거 ID 호환 조회나 매핑을 추가하는 것이 아니며 구형 경로는 T068에서 제거한다. 커밋 반환 후 ID 주입·HTTP 응답 단계는 보상 범위 밖으로 유지한다.
 - [ ] T022 [US1] `SSAju/src/test/java/ssafy/SSAju/service/AnalysisServiceTest.java`, `SSAju/src/test/java/ssafy/SSAju/service/SajuWriteServiceTest.java`, `SSAju/src/test/java/ssafy/SSAju/controller/CareerTimingControllerTest.java`, `SSAju/src/test/java/ssafy/SSAju/controller/ConsultationControllerTest.java`, `SSAju/src/test/java/ssafy/SSAju/controller/CompatibilityControllerTest.java`, `SSAju/src/test/java/ssafy/SSAju/concurrency/UnifiedAnalysisConcurrencyTest.java`의 T013~T015 검증을 실행해 유형별 3회·동시 2회·커밋 경계를 통과시킨다. 운영 배포는 하지 않는다.
@@ -107,14 +109,14 @@
 ### 먼저 작성할 테스트
 
 - [ ] T029 [P] [US3] `SSAju/src/test/java/ssafy/SSAju/career/validator/UnifiedAnalysisValidationTest.java`와 `SSAju/src/test/java/ssafy/SSAju/career/domain/AnalysisTimeContextTest.java`에 기존 출생 범위·유형별 필수 입력·궁합 시각 정규화·허용값·외부 응답 실패 및 자정/연도 변경 중 재시도·요약의 문맥 고정 검증을 먼저 작성한다.
-- [ ] T030 [P] [US3] `SSAju/src/test/java/ssafy/SSAju/integration/CareerResultJsonStorageIntegrationTest.java`를 새 manse/saju 모델로 바꿔 입력/실제 정규화 값 구분·모든 중첩 결과·사주 프로필·점수·모델·요약·숫자 ID/enum/UTC 시각 왕복과 알 수 없는 유형/버전·필수값 누락·손상 JSON 거부를 먼저 검증한다. 실제 MySQL에서 JVM 기본 시간대를 Asia/Seoul로 바꾸고 마이크로초 정밀도 Instant를 JPA 저장·flush/clear 후 JPA와 UTC Calendar를 전달한 JDBC 조회로 각각 읽어 동일성을 확인하며 finally에서 기본 시간대를 복원한다.
+- [ ] T030 [P] [US3] `SSAju/src/test/java/ssafy/SSAju/integration/CareerResultJsonStorageIntegrationTest.java`를 새 manse/saju 모델로 바꿔 입력/실제 정규화 값 구분·모든 중첩 결과·사주 프로필·점수·모델·요약·숫자 ID/enum/UTC 시각 왕복과 알 수 없는 유형·손상 JSON 오류 처리를 먼저 검증한다. 실제 MySQL에서 JVM 기본 시간대를 Asia/Seoul로 바꾸고 마이크로초 정밀도 Instant를 JPA 저장·flush/clear 후 JPA와 UTC Calendar를 전달한 JDBC 조회로 각각 읽어 동일성을 확인하며 finally에서 기본 시간대를 복원한다.
 
 ### 구현·통합·검증
 
 - [ ] T031 [US3] `SSAju/src/main/java/ssafy/SSAju/career/validator/RequestValidator.java`, `SSAju/src/main/java/ssafy/SSAju/career/validator/SajuValidator.java`, `SSAju/src/main/java/ssafy/SSAju/career/validator/CompatibilityValidator.java`와 세 `SSAju/src/main/java/ssafy/SSAju/career/strategy/` 구현에 기존 검증을 연결한다. 만세력을 재사용해도 유형별 검증을 수행하고 무효 응답·지원하지 않는 유형을 저장하지 않는다.
 - [ ] T032 [P] [US3] `SSAju/src/main/java/ssafy/SSAju/career/provider/PromptProvider.java`, `SSAju/src/main/java/ssafy/SSAju/career/caller/ConsultationOpenAICaller.java`, `SSAju/src/main/java/ssafy/SSAju/career/caller/CompanyMatchingOpenAICaller.java`, `SSAju/src/main/java/ssafy/SSAju/career/util/ForecastMonthCalculator.java`, `SSAju/src/main/java/ssafy/SSAju/career/util/AnalysisResponseBuilder.java`, `SSAju/src/main/java/ssafy/SSAju/career/mapper/ConsultationMapper.java`에 US1 전략에서 이미 받은 최초 AnalysisTimeContext를 끝까지 전달해 프롬프트·재시도·대상 월·요약의 현재 시각 재계산을 제거한다. 기존 timeout/retry 정책은 유지한다. T031 후 T033와 다른 파일에서 병렬 가능하다. 전략 analyze의 인자 추가는 T011에서 완료하며 이 작업에서 다시 설계하지 않는다.
-- [ ] T033 [P] [US3] `SSAju/src/main/java/ssafy/SSAju/career/provider/SajuAnalysisFacade.java`와 `SSAju/src/main/java/ssafy/SSAju/career/util/CareerFortuneAnalyzer.java`가 ManseData의 배열·일간·오행·십성/지장간을 사용하도록 어댑터를 정리한다. 기초 정보와 요청별 관운 tuple·AI 문구를 구분하고 구형 SajuResult/SajuFullData 엔티티에 대한 계산 의존을 제거한다. T031 후 T032과 병렬 가능하다.
-- [ ] T034 [US3] `SSAju/src/main/java/ssafy/SSAju/career/domain/AnalysisPayload.java`, `SSAju/src/main/java/ssafy/SSAju/career/converter/AnalysisSnapshotCodec.java`와 `SSAju/src/main/java/ssafy/SSAju/career/mapper/AnalysisSnapshotMapper.java`에서 유형별 완성 스냅샷을 저장 전에 검증한다. 컨설팅 sajuProfile·analysisSummary와 궁합 requestContext·점수·summary·모든 중첩 필드를 보존하고 읽기 오류는 재분석 없이 기존 오류 체계로 전파한다. T032·T033에 의존한다.
+- [ ] T033 [P] [US3] `SSAju/src/main/java/ssafy/SSAju/career/provider/SajuAnalysisFacade.java`와 `SSAju/src/main/java/ssafy/SSAju/career/util/CareerFortuneAnalyzer.java`가 저장된 만세력 JSON에서 계산에 필요한 배열·일간·오행을 읽고 기존 십성/지장간 계산기를 재사용하도록 정리한다. 기초 정보와 요청별 관운 tuple·AI 문구를 구분하고 구형 SajuResult/SajuFullData 엔티티에 대한 계산 의존을 제거한다. T031 후 T032과 다른 파일에서 병렬 가능하다.
+- [ ] T034 [US3] 세 `SSAju/src/main/java/ssafy/SSAju/career/strategy/` 구현과 `SSAju/src/main/java/ssafy/SSAju/career/mapper/AnalysisSnapshotMapper.java`에서 기존 요청·외부 응답 검증을 유지하고 완성 결과를 JSON 원문으로 저장·조회한다. 컨설팅 sajuProfile·analysisSummary와 궁합 requestContext·점수·summary·모든 중첩 필드를 보존하고 읽기 오류는 재분석 없이 기존 오류 체계로 전파한다. T032·T033에 의존한다.
 - [ ] T035 [US3] `SSAju/src/test/java/ssafy/SSAju/career/validator/UnifiedAnalysisValidationTest.java`, `SSAju/src/test/java/ssafy/SSAju/career/domain/AnalysisTimeContextTest.java`, `SSAju/src/test/java/ssafy/SSAju/integration/CareerResultJsonStorageIntegrationTest.java`를 실행하고 기존 계산기·caller·mapper 테스트도 함께 통과시켜 검증 의미와 전체 스냅샷 보존을 확인한다.
 
 **완료 기준**: 위 독립 검증의 실제 결과를 확인한 뒤 관련 체크박스를 표시한다. 문서 존재만으로 구현·운영 검증을 완료 처리하지 않는다.
@@ -174,16 +176,16 @@
 
 - [ ] T045 [P] [US7] `SSAju/src/test/java/ssafy/SSAju/controller/DefaultProfileControllerTest.java`에 GET/PUT /api/users/me/default-profile의 인증·HTTP 200·ApiResponse·미설정 data=null·출생정보 검증·명시적 저장 계약을 먼저 작성한다. 사용자/프로필 ID를 요청받거나 분석 입력 누락을 기본값으로 보충하지 않는다.
 - [ ] T046 [P] [US7] `SSAju/src/test/java/ssafy/SSAju/service/DefaultProfileServiceTest.java`와 `SSAju/src/test/java/ssafy/SSAju/integration/DefaultProfileIntegrationTest.java`에 같은 출생정보 공유·참조 교체·다른 입력의 기본값 자동 변경 없음·과거/진행 중 결과 불변·조회/저장 시 외부 호출/만세력/분석/차감 0을 먼저 검증한다.
-- [ ] T047 [P] [US7] `SSAju/src/test/java/ssafy/SSAju/service/AuthServiceTest.java`와 `SSAju/src/test/java/ssafy/SSAju/concurrency/UserLifecycleConcurrencyTest.java`에 비밀번호 확인·사용자 쓰기 잠금·피드백 삭제 호출·기본 참조 NULL·soft delete의 원자성, 탈퇴 전/후 분석 커밋 순서·기본값 저장 경합·원래 날짜 보상을 먼저 검증한다. 새 피드백 실체를 포함한 전체 DB 검증은 T055·T067에서 완성한다.
+- [ ] T047 [P] [US7] `SSAju/src/test/java/ssafy/SSAju/service/AuthServiceTest.java`와 `SSAju/src/test/java/ssafy/SSAju/concurrency/UserLifecycleConcurrencyTest.java`에 비밀번호 확인·피드백 삭제 호출·기본 참조 NULL·soft delete의 원자성, 탈퇴 후에도 분석/공유 자료 보존·기본값 저장 경합·분석 커밋 전 실패의 원래 날짜 보상을 검증한다. 새 피드백 실체를 포함한 전체 DB 검증은 T055·T067에서 완성한다.
 
 ### 구현·통합·검증
 
 - [ ] T048 [US7] `SSAju/src/main/java/ssafy/SSAju/dto/request/DefaultProfileRequest.java`와 `SSAju/src/main/java/ssafy/SSAju/dto/response/DefaultProfileResponse.java`에 birthDate/birthTime 계약을 추가한다. 기존 출생 범위·필수 시각 검증을 사용하고 미설정 응답은 ApiResponse.data=null로 제공한다.
-- [ ] T049 [US7] `SSAju/src/main/java/ssafy/SSAju/service/DefaultProfileService.java`에서 인증 사용자의 기본값 조회와 출생정보로 공유 프로필 조회/생성을 구현한다. 알려진 프로필 생성 경합은 실패 트랜잭션 종료 후 재조회하고 사용자 참조 저장은 짧은 행 잠금·활성 상태 확인으로 처리한다. 공유 프로필은 수정하지 않고 FK만 교체하며 FastAPI·만세력·분석·쿼터를 호출하지 않는다. T048에 의존한다.
+- [ ] T049 [US7] `SSAju/src/main/java/ssafy/SSAju/service/DefaultProfileService.java`에서 인증 사용자의 기본값 조회와 출생정보로 공유 프로필 조회/생성을 구현한다. 공유 프로필은 수정하지 않고 사용자 FK만 교체하며 FastAPI·만세력·분석·쿼터를 호출하지 않는다. 프로필 최초 생성 경합의 유일 제약 위반을 포함한 저장 오류는 전파한다. T048에 의존한다.
 - [ ] T050 [US7] `SSAju/src/main/java/ssafy/SSAju/controller/UserController.java`에 GET/PUT /api/users/me/default-profile과 API 문서를 추가한다. 세 분석 생성 DTO는 그대로 구체적인 출생정보를 받아 기본값 선택/다른 입력을 처리하고 암묵 기본값 보충·분석 시 기본값 자동 저장을 하지 않는다. 프론트 선택 화면은 구현하지 않는다. T049에 의존한다.
-- [ ] T051 [US7] `SSAju/src/main/java/ssafy/SSAju/service/AuthService.java`, `SSAju/src/main/java/ssafy/SSAju/service/AnalysisResultMaskingService.java`, `SSAju/src/main/java/ssafy/SSAju/entity/User.java`에서 같은 사용자 행 잠금 아래 피드백 hard delete·기본 참조 NULL·기존 이름/이메일 대체·INACTIVE/deleted_at을 한 트랜잭션으로 처리한다. saju·소유자/만세력 FK·스냅샷·공유 프로필/만세력·일일 사용량은 유지하고 세션 무효화는 `SSAju/src/main/java/ssafy/SSAju/controller/UserController.java`의 기존 경로를 보존한다. 외부 호출 중 사용자 잠금을 잡지 않는다.
+- [ ] T051 [US7] `SSAju/src/main/java/ssafy/SSAju/service/AuthService.java`, `SSAju/src/main/java/ssafy/SSAju/service/AnalysisResultMaskingService.java`, `SSAju/src/main/java/ssafy/SSAju/entity/User.java`에서 피드백 hard delete·기본 참조 NULL·기존 이름/이메일 대체·INACTIVE/deleted_at을 한 트랜잭션으로 처리한다. saju·소유자/만세력 FK·스냅샷·공유 프로필/만세력·일일 사용량은 유지하고 세션 무효화는 `SSAju/src/main/java/ssafy/SSAju/controller/UserController.java`의 기존 경로를 보존한다.
 - [ ] T052 [US7] `SSAju/src/test/java/ssafy/SSAju/controller/DefaultProfileControllerTest.java`, `SSAju/src/test/java/ssafy/SSAju/service/DefaultProfileServiceTest.java`, `SSAju/src/test/java/ssafy/SSAju/integration/DefaultProfileIntegrationTest.java`를 실행해 기본값 NULL/조회/변경·명시적 출생정보 선택·다른 사용자/기존 결과/진행 중 입력 불변·부작용 0을 확인한다.
-- [ ] T053 [US7] `SSAju/src/test/java/ssafy/SSAju/service/AuthServiceTest.java`와 `SSAju/src/test/java/ssafy/SSAju/concurrency/UserLifecycleConcurrencyTest.java`를 실행해 탈퇴 DB 변경 원자성·탈퇴 전 분석 유지·탈퇴 후 최종 결과/기본값 저장 거부와 분석 저장 전 실패의 쿼터 보상을 확인한다. 피드백 실체의 동시성/관리자 표시 최종 검증은 T067까지 완료해야 한다.
+- [ ] T053 [US7] `SSAju/src/test/java/ssafy/SSAju/service/AuthServiceTest.java`와 `SSAju/src/test/java/ssafy/SSAju/concurrency/UserLifecycleConcurrencyTest.java`를 실행해 탈퇴 DB 변경 원자성·분석/공유 자료 보존·기본 참조 해제·탈퇴 후 신규 기본값 요청 거부와 분석 커밋 전 실패의 쿼터 보상을 확인한다. 탈퇴 이후 진행 중 분석이 저장돼도 보존 정책에 따라 유지한다. 피드백 실체의 동시성/관리자 표시 최종 검증은 T067까지 완료해야 한다.
 
 **완료 기준**: 위 독립 검증의 실제 결과를 확인한 뒤 관련 체크박스를 표시한다. 문서 존재만으로 구현·운영 검증을 완료 처리하지 않는다.
 
@@ -196,7 +198,7 @@
 ### 먼저 작성할 테스트
 
 - [ ] T054 [P] [US4] `SSAju/src/test/java/ssafy/SSAju/career/controller/FeedbackControllerTest.java`, `SSAju/src/test/java/ssafy/SSAju/service/FeedbackServiceTest.java`, `SSAju/src/test/java/ssafy/SSAju/service/FeedbackServiceOwnershipTest.java`에 숫자 ID analysisId·satisfactionStatus·feedbackContent 요청, feedbackType 제거·소유자 일치·SAJU 404·중복 409·타인/없는/SAJU 대상 404·숫자가 아닌 ID 400 테스트를 먼저 작성한다.
-- [ ] T055 [P] [US4] `SSAju/src/test/java/ssafy/SSAju/concurrency/FeedbackConcurrencyTest.java`와 `SSAju/src/test/java/ssafy/SSAju/integration/SoftDeleteIntegrationTest.java`에 실제 MySQL saju_id UNIQUE·작성자 NOT NULL·동시 중복 409와 탈퇴의 피드백 삭제/기본 참조 해제/분석 보존·다른 사용자 영향 없음·실패 롤백·탈퇴 후 피드백 생성 거부 테스트를 먼저 작성한다.
+- [ ] T055 [P] [US4] `SSAju/src/test/java/ssafy/SSAju/concurrency/FeedbackConcurrencyTest.java`와 `SSAju/src/test/java/ssafy/SSAju/integration/SoftDeleteIntegrationTest.java`에 실제 MySQL saju_id UNIQUE·작성자 NOT NULL·동시 중복 409와 탈퇴의 피드백 삭제/기본 참조 해제/분석 보존·다른 사용자 영향 없음·실패 롤백·탈퇴 후 피드백 요청 거부 테스트를 먼저 작성한다.
 - [ ] T056 [P] [US4] `SSAju/src/test/java/ssafy/SSAju/admin/repository/AdminAnalyticsQueryRepositoryTest.java`와 `SSAju/src/test/java/ssafy/SSAju/admin/controller/AdminAnalyticsControllerTest.java`에 새 saju 단일 집계·숫자 ID/소유자/유형·서울 날짜 경계·기존 검색/필터/페이지·탈퇴 사용자 포함·권한 거부 계약을 먼저 작성한다.
 - [ ] T057 [P] [US4] `SSAju/src/test/java/ssafy/SSAju/admin/service/AdminUserServiceTest.java`, `SSAju/src/test/java/ssafy/SSAju/admin/service/AdminUsageAdjustmentServiceTest.java`, `SSAju/src/test/java/ssafy/SSAju/admin/controller/AdminUserManagementControllerTest.java`, `SSAju/src/test/java/ssafy/SSAju/admin/controller/AdminUsageAdjustmentControllerTest.java`에 회원별 saju 총수·0건 회원/탈퇴 회원·회원 상세와 사용량 조정의 회원 존재 확인·기존 권한/응답 유지 회귀를 먼저 작성한다.
 - [ ] T058 [P] [US4] `SSAju/src/test/java/ssafy/SSAju/admin/service/AdminFeedbackServiceTest.java`, `SSAju/src/test/java/ssafy/SSAju/admin/service/AdminDashboardServiceTest.java`, `SSAju/src/test/java/ssafy/SSAju/admin/controller/AdminFeedbackControllerTest.java`, `SSAju/src/test/java/ssafy/SSAju/admin/controller/AdminDashboardControllerTest.java`, `SSAju/src/test/java/ssafy/SSAju/admin/integration/AdminDashboardIntegrationTest.java`에 피드백 유형별 목록/count/만족도 통계·기존 응답 필드·type=SAJU 400·대시보드 당일 분석/피드백 합계·빈 구조 0건·권한 거부를 먼저 검증한다.
@@ -204,14 +206,14 @@
 ### 구현·통합·검증
 
 - [ ] T059 [US4] `SSAju/src/main/java/ssafy/SSAju/career/entity/UserSatisfactionFeedback.java`와 `SSAju/src/main/java/ssafy/SSAju/repository/UserSatisfactionFeedbackRepository.java`를 NOT NULL user_id·NOT NULL/UNIQUE saju_id 관계로 바꾸고 feedback_type·구형 두 대상 FK를 제거한다. satisfaction_status VARCHAR 매핑·기존 피드백 내용/시각 검증·deleteAllByUser 의미는 유지한다.
-- [ ] T060 [US4] `SSAju/src/main/java/ssafy/SSAju/career/dto/request/SatisfactionFeedbackRequest.java`, `SSAju/src/main/java/ssafy/SSAju/service/FeedbackService.java`, `SSAju/src/main/java/ssafy/SSAju/career/controller/FeedbackController.java`, `SSAju/src/main/java/ssafy/SSAju/exception/FeedbackAlreadyExistsException.java`, `SSAju/src/main/java/ssafy/SSAju/handler/SajuGlobalExceptionHandler.java`에서 인증 사용자 행 잠금·활성 상태·분석 소유자·연결된 analysis_type을 검증하고 피드백을 저장한다. 요청 feedbackType은 없애고 알려진 saju_id 중복만 실패 트랜잭션 종료 후 409로 변환하며 다른 무결성 오류는 전파한다. 관리자 InvalidFeedbackTypeException의 기존 400 처리는 유지한다. T059에 의존한다. 없는/타인/SAJU 분석 대상은 동일한 404 오류로 처리한다.
+- [ ] T060 [US4] `SSAju/src/main/java/ssafy/SSAju/career/dto/request/SatisfactionFeedbackRequest.java`, `SSAju/src/main/java/ssafy/SSAju/service/FeedbackService.java`, `SSAju/src/main/java/ssafy/SSAju/career/controller/FeedbackController.java`, `SSAju/src/main/java/ssafy/SSAju/exception/FeedbackAlreadyExistsException.java`, `SSAju/src/main/java/ssafy/SSAju/handler/SajuGlobalExceptionHandler.java`에서 인증 사용자의 활성 상태·분석 소유자·연결된 analysis_type을 검증하고 피드백을 저장한다. 요청 feedbackType은 없애고 알려진 saju_id 중복만 실패 트랜잭션 종료 후 409로 변환하며 다른 무결성 오류는 전파한다. 관리자 InvalidFeedbackTypeException의 기존 400 처리는 유지한다. T059에 의존한다. 없는/타인/SAJU 분석 대상은 동일한 404 오류로 처리한다.
 - [ ] T061 [US4] `SSAju/src/main/java/ssafy/SSAju/admin/repository/AdminAnalyticsQueryRepository.java`, `SSAju/src/main/java/ssafy/SSAju/admin/service/AdminAnalyticsService.java`, `SSAju/src/main/java/ssafy/SSAju/admin/dto/AnalyticsListDTO.java`, `SSAju/src/main/java/ssafy/SSAju/admin/dto/AnalyticsDetailDTO.java`를 saju.user_id·analysis_type·created_at·숫자 ID와 저장 스냅샷 기준으로 변경한다. 기존 JdbcTemplate SQL·DTO 직접 매핑을 유지하고 saju.user_id를 직접 읽으며 프로필은 manse를 경유한다. User 엔티티의 JPQL 조인·지연 로딩을 사용하지 않아 @SQLRestriction으로 탈퇴 분석이 누락되지 않게 한다. 계정 표시가 필요하면 SQL로 users를 조인해 대체 값을 읽는다. 새 분석 한 행을 성공 한 건으로 센다. created_at의 직접 JDBC 조회에는 저장 계약의 UTC Calendar를 전달한다.
 - [ ] T062 [US4] `SSAju/src/main/java/ssafy/SSAju/admin/repository/AdminUserQueryRepository.java`, `SSAju/src/main/java/ssafy/SSAju/admin/service/AdminUserService.java`, `SSAju/src/main/java/ssafy/SSAju/admin/service/AdminUsageAdjustmentService.java`의 구형 분석 UNION/접근 관계 의존을 제거한다. 기존 JdbcTemplate SQL·DTO 직접 매핑으로 users를 조회하고 saju.user_id별 행 수를 LEFT JOIN해 회원별 totalAnalysisCount를 구한다. User 엔티티의 JPQL 조인·지연 로딩을 사용하지 않으며 0건/탈퇴 회원·기존 계정 필터·사용량 조정 동작을 유지한다. 일반 사용자용 @SQLRestriction은 유지한다.
 - [ ] T063 [US4] `SSAju/src/main/java/ssafy/SSAju/admin/repository/AdminFeedbackQueryRepository.java`, `SSAju/src/main/java/ssafy/SSAju/admin/service/AdminFeedbackService.java`, `SSAju/src/main/java/ssafy/SSAju/admin/dto/FeedbackListDTO.java`, `SSAju/src/main/java/ssafy/SSAju/admin/dto/FeedbackDetailDTO.java`, `SSAju/src/main/java/ssafy/SSAju/admin/dto/FeedbackStatDTO.java`의 목록/count/상세/만족도별 통계를 saju_id 조인의 analysis_type으로 바꾼다. 관리자 응답 feedbackType·satisfiedCountByFeedbackType·unsatisfiedCountByFeedbackType은 파생 값으로 유지하고 상세 분석 ID는 기존 Long/JSON 숫자 타입을 유지한다. T059에 의존한다.
 - [ ] T064 [US4] `SSAju/src/main/java/ssafy/SSAju/admin/service/AdminDashboardService.java`와 `SSAju/src/main/java/ssafy/SSAju/admin/dto/DashboardDTO.java`에서 서울 날짜 기준 새 saju 분석 합계·유형별 수와 새 피드백 통계를 사용한다. 기존 일일 한도 소진 집계와 응답 필드는 유지하고 탈퇴 사용자의 남은 분석은 집계하되 삭제된 피드백은 제외한다. T061·T063에 의존한다.
 - [ ] T065 [US4] `SSAju/src/main/java/ssafy/SSAju/admin/controller/AdminAnalyticsController.java`, `SSAju/src/main/java/ssafy/SSAju/admin/controller/AdminUserManagementController.java`, `SSAju/src/main/java/ssafy/SSAju/admin/controller/AdminUsageAdjustmentController.java`, `SSAju/src/main/java/ssafy/SSAju/admin/controller/AdminDashboardController.java`, `SSAju/src/main/java/ssafy/SSAju/admin/controller/AdminFeedbackController.java`와 `SSAju/src/main/resources/templates/admin/analytics-history.html`, `SSAju/src/main/resources/templates/admin/user-management.html`, `SSAju/src/main/resources/templates/admin/feedback-management.html`, `SSAju/src/main/resources/templates/admin/dashboard.html`에서 기존 경로/응답/권한을 유지하며 숫자 ID 링크·분석 유형·대체된 탈퇴 계정 표시를 맞춘다. 분석 ID·feedbackId·userId는 기존 숫자 바인딩과 링크 형식을 유지한다. T062·T064·T060에 의존한다.
 - [ ] T066 [US4] `SSAju/src/test/java/ssafy/SSAju/admin/integration/AdminDashboardIntegrationTest.java`와 `SSAju/src/test/java/ssafy/SSAju/admin/controller/`, `SSAju/src/test/java/ssafy/SSAju/admin/service/`, `SSAju/src/test/java/ssafy/SSAju/admin/repository/`의 위 회귀를 실행해 회원 관리·사용량 조정·대시보드·분석/피드백 목록/상세/통계·type 필터/count·마스킹 표시·관리자 권한을 확인한다. 구형 테이블이 물리적으로 없는 실제 DDL 스키마 확인은 T075에서 추가 수행한다.
-- [ ] T067 [US4] `SSAju/src/test/java/ssafy/SSAju/concurrency/FeedbackConcurrencyTest.java`, `SSAju/src/test/java/ssafy/SSAju/integration/SoftDeleteIntegrationTest.java`, `SSAju/src/test/java/ssafy/SSAju/concurrency/UserLifecycleConcurrencyTest.java`, `SSAju/src/test/java/ssafy/SSAju/service/FeedbackServiceOwnershipTest.java`를 실행해 피드백 1:0..1·중복 409·소유권·탈퇴/피드백 경합·원자성·분석/공유 자료 보존·탈퇴 후 쓰기 거부를 함께 검증한다. 완전 익명화가 아니라 출생정보/스냅샷 보존 정책임을 확인한다.
+- [ ] T067 [US4] `SSAju/src/test/java/ssafy/SSAju/concurrency/FeedbackConcurrencyTest.java`, `SSAju/src/test/java/ssafy/SSAju/integration/SoftDeleteIntegrationTest.java`, `SSAju/src/test/java/ssafy/SSAju/concurrency/UserLifecycleConcurrencyTest.java`, `SSAju/src/test/java/ssafy/SSAju/service/FeedbackServiceOwnershipTest.java`를 실행해 피드백 1:0..1·중복 409·소유권·탈퇴/피드백 경합·원자성·분석/공유 자료 보존·탈퇴 후 피드백 요청 거부를 함께 검증한다. 완전 익명화가 아니라 출생정보/스냅샷 보존 정책임을 확인한다.
 
 **완료 기준**: 위 독립 검증의 실제 결과를 확인한 뒤 관련 체크박스를 표시한다. 문서 존재만으로 구현·운영 검증을 완료 처리하지 않는다.
 
@@ -238,7 +240,7 @@
 
 ## 의존 관계와 실행 순서
 
-공통 준비는 T001 → T002/T003 → 단계 2다. 단계 2 안에서는 T004/T005/T006의 독립 record 작업을 병렬로 시작할 수 있다. 나머지는 각 항목의 선행 조건을 따르며 T012까지 완료해야 시나리오 구현에 들어간다.
+공통 준비는 T001 → T002/T003 → 단계 2다. 단계 2 안에서는 T004의 시간 문맥과 T007의 만세력 모델 작업을 독립적으로 시작할 수 있다. 나머지는 각 항목의 선행 조건을 따르며 T012까지 완료해야 시나리오 구현에 들어간다.
 
 ```mermaid
 flowchart TD
@@ -265,10 +267,10 @@ flowchart TD
 |---|---|---|
 | US1 | 공통 기반 완료 | AnalysisService·생성 응답 ID·세 전략의 초기 연결 |
 | US2 | 공통 기반으로 조회 테스트 작성 가능, 생성 응답과의 통합은 US1 후 | UserController·UserService·AnalysisSnapshotMapper |
-| US3 | US1/US2의 분석·스냅샷 경로 마련 후 | 세 전략·ConsultationMapper·JSON codec·조회 mapper |
+| US3 | US1/US2의 분석·스냅샷 경로 마련 후 | 세 전략·ConsultationMapper·조회 mapper |
 | US5 | 공통 기반 뒤 다른 런타임 구현과 독립적으로 문서 준비 가능 | local/reset-runbook.md는 단일 담당으로 순차 수정, 최종 동기화는 전체 구현 후 |
 | US6 | US1 실행 경로와 US3 시간 문맥 후 | AnalysisService의 쿼터/커밋 경계를 확정 |
-| US7 | 공통 모델 기반 기본값 테스트는 독립 작성 가능, 선택 분석 통합은 US1/US6 후 | UserController·UserRepository·최종 쓰기 잠금; 새 피드백 실체 탈퇴 검증은 US4 후 |
+| US7 | 공통 모델 기반 기본값 테스트는 독립 작성 가능, 선택 분석 통합은 US1/US6 후 | UserController·기본 프로필 참조·탈퇴 처리; 새 피드백 실체 탈퇴 검증은 US4 후 |
 | US4 | US1 결과·US2 숫자 ID 조회·US7 사용자 쓰기/탈퇴 경계 후 | 피드백 엔티티/서비스/관리자 조회를 함께 전환하고 기존 DTO/템플릿을 맞춤 |
 | 전체 정리 | 모든 런타임 시나리오와 US5 준비 완료 | 구형 엔티티/서비스/저장소/테스트 제거 후 전체 빌드 |
 | 운영 전환 | 전체 회귀·최종 DDL·복제 DB 리허설·대상별 명시적 운영 확인 | T075~T079는 운영자 전용이며 자동 구현에서 제외 |
@@ -295,7 +297,7 @@ flowchart TD
 
 | 요구사항/성공 기준 | 주 작업 |
 |---|---|
-| FR-001~005, SC-001~002/006 | T004~T012, T013~T022 |
+| FR-001~005, SC-001~002/006 | T004, T007~T012, T013~T022 |
 | FR-006~008, SC-005 | T011, T017~T020, T029~T035 |
 | FR-009~010/013, SC-003~004 | T023~T028, T014, T061, T065 |
 | FR-011/025, SC-013 | T056~T058, T061~T066 |
@@ -321,7 +323,7 @@ flowchart TD
 | 구분 | 작업 수 |
 |---|---:|
 | 준비 | 3 |
-| 공통 기반 | 9 |
+| 공통 기반 | 7 |
 | US1 | 10 |
 | US2 | 6 |
 | US3 | 7 |
@@ -330,8 +332,8 @@ flowchart TD
 | US7 | 9 |
 | US4 | 14 |
 | 전체 정리·검증 및 운영자 전환 | 12 |
-| 합계 | 79 |
+| 합계 | 77 |
 
-총 29개 작업에 [P]를 표시했다. 운영자 전용은 T075~T079 5개이며 자동 구현 대상에서 제외한다. 모든 작업은 체크박스·순차 ID·해당 스토리 라벨·대상 파일 경로를 포함한다.
+총 27개 작업에 [P]를 표시했다. 운영자 전용은 T075~T079 5개이며 자동 구현 대상에서 제외한다. 모든 작업은 체크박스·기존 ID·해당 스토리 라벨·대상 파일 경로를 포함한다.
 
 **검토 순서**: 공통 기반 → US1 MVP → 다른 런타임 시나리오와 US5 준비 → 전체 정리/회귀 → 운영자 전환. 첫 검토에서는 T008의 프로필 FK 제거, T037의 로컬 DDL, T051의 탈퇴 정책, T062~T065의 관리자 누락 방지를 우선 확인한다.
