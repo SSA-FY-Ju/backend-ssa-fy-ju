@@ -17,9 +17,9 @@ public interface AnalysisStrategy {
     boolean supports(AnalysisType type);
 
     /**
-     * 이번 요청의 분석을 수행하고 검증된 결과를 JSON 문자열로 돌려준다.
+     * 이번 요청의 분석을 수행하고 저장할 입력·검증된 결과 JSON을 돌려준다.
      *
      * <p>시간 문맥은 요청 시작 시점에 확정된 값이며 전략은 현재 시각을 다시 읽지 않는다.
      */
-    String analyze(AnalysisRequest request, Manse manse, AnalysisTimeContext time);
+    AnalysisOutcome analyze(AnalysisRequest request, Manse manse, AnalysisTimeContext time);
 }
