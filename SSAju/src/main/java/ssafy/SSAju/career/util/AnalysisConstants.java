@@ -1,5 +1,6 @@
 package ssafy.SSAju.career.util;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 
 /**
@@ -29,6 +30,9 @@ public final class AnalysisConstants {
 
     /** 사용자 출생 시각·기업 설립 시각이 없을 때 사용하는 기본 시각 */
     public static final LocalTime DEFAULT_BIRTH_TIME = LocalTime.of(12, 0);
+
+    /** 사주 라이브러리가 지원하는 가장 이른 날짜. 이보다 이른 기업 설립일은 이 날짜로 보정한다. */
+    public static final LocalDate MIN_SUPPORTED_DATE = LocalDate.of(1900, 1, 1);
 
     // ─────────────────────────────────────────
     // 분석 분류 임계값
