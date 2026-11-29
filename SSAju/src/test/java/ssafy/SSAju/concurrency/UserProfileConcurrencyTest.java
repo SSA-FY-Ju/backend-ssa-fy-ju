@@ -18,7 +18,9 @@ import ssafy.SSAju.career.provider.UserProfileProvider;
 import ssafy.SSAju.repository.CareerConsultationRepository;
 import ssafy.SSAju.repository.CareerFortuneRepository;
 import ssafy.SSAju.repository.CompanyCompatibilityRepository;
+import ssafy.SSAju.repository.ManseRepository;
 import ssafy.SSAju.repository.SajuFullDataRepository;
+import ssafy.SSAju.repository.SajuRepository;
 import ssafy.SSAju.repository.SajuResultRepository;
 import ssafy.SSAju.repository.UserProfileRepository;
 
@@ -58,6 +60,12 @@ class UserProfileConcurrencyTest {
     private UserProfileRepository userProfileRepository;
 
     @Autowired
+    private SajuRepository sajuRepository;
+
+    @Autowired
+    private ManseRepository manseRepository;
+
+    @Autowired
     private CareerConsultationRepository careerConsultationRepository;
 
     @Autowired
@@ -83,6 +91,9 @@ class UserProfileConcurrencyTest {
         sajuFullDataRepository.deleteAllInBatch();
         sajuResultRepository.deleteAllInBatch();
         companyCompatibilityRepository.deleteAllInBatch();
+        // 새 저장 구조: saju → manse → user_profile 순으로 참조한다.
+        sajuRepository.deleteAllInBatch();
+        manseRepository.deleteAllInBatch();
         userProfileRepository.deleteAllInBatch();
     }
 
