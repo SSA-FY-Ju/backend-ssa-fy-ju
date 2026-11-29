@@ -14,10 +14,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import ssafy.SSAju.career.entity.Saju;
+import ssafy.SSAju.career.enums.AnalysisType;
+import ssafy.SSAju.career.mapper.AnalysisSnapshotMapper;
 import ssafy.SSAju.dto.request.CompatibilityRequest;
 import ssafy.SSAju.dto.response.ApiResponse;
 import ssafy.SSAju.dto.response.CompatibilityResponse;
-import ssafy.SSAju.service.CompanyMatchingService;
+import ssafy.SSAju.service.AnalysisService;
 
 @Slf4j
 @RestController
@@ -26,7 +29,8 @@ import ssafy.SSAju.service.CompanyMatchingService;
 @Tag(name = "기업 궁합", description = "사용자 사주와 기업 설립일 기반 궁합 분석 API")
 public class CompatibilityController {
 
-    private final CompanyMatchingService companyMatchingService;
+    private final AnalysisService analysisService;
+    private final AnalysisSnapshotMapper snapshotMapper;
 
     @PostMapping("/compatibility")
     @Operation(summary = "기업 궁합 분석", description = "사용자 사주와 기업 설립일의 십신+지장간 분석을 통한 호환성 점수 및 직군 적합도 반환")
@@ -41,7 +45,8 @@ public class CompatibilityController {
             @AuthenticationPrincipal Long userId
     ) {
         log.info("기업 궁합 분석 요청 수신: company={}", request.companyName());
-        CompatibilityResponse response = companyMatchingService.analyzeCompatibility(request, userId);
+        Saju saved = analysisService.analyze(AnalysisType.COMPANY_COMPATIBILITY, request, userId);
+        CompatibilityResponse response = snapshotMapper.toResponse(saved, CompatibilityResponse.class);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

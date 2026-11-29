@@ -18,14 +18,21 @@ import ssafy.SSAju.career.util.JobCategoryEnum;
 import ssafy.SSAju.dto.response.CompatibilityResponse;
 import ssafy.SSAju.exception.FastAPITimeoutException;
 import ssafy.SSAju.handler.SajuGlobalExceptionHandler;
-import ssafy.SSAju.service.CompanyMatchingService;
+import ssafy.SSAju.career.entity.Saju;
+import ssafy.SSAju.career.enums.AnalysisType;
+import ssafy.SSAju.career.mapper.AnalysisSnapshotMapper;
+import ssafy.SSAju.exception.UnauthorizedException;
+import ssafy.SSAju.service.AnalysisService;
 
 import java.util.List;
 import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -34,8 +41,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("CompatibilityController HTTP 레이어 테스트")
 class CompatibilityControllerTest {
 
+    private static final Long SAVED_ID = 7L;
+
     @Mock
-    private CompanyMatchingService companyMatchingService;
+    private AnalysisService analysisService;
+
+    private final AnalysisSnapshotMapper snapshotMapper = new AnalysisSnapshotMapper();
 
     private MockMvc mockMvc;
 
@@ -68,7 +79,7 @@ class CompatibilityControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new CompatibilityController(companyMatchingService))
+                .standaloneSetup(new CompatibilityController(analysisService, snapshotMapper))
                 .setControllerAdvice(new SajuGlobalExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();
@@ -86,7 +97,8 @@ class CompatibilityControllerTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(userId, null, List.of()));
 
-        given(companyMatchingService.analyzeCompatibility(any(), eq(userId))).willReturn(MOCK_RESPONSE);
+        given(analysisService.analyze(eq(AnalysisType.COMPANY_COMPATIBILITY), any(), eq(userId)))
+                .willReturn(saved(SAVED_ID, userId));
 
         mockMvc.perform(post("/api/company/compatibility")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -104,6 +116,7 @@ class CompatibilityControllerTest {
                                 }
                                 """))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.compatibilityId").value(SAVED_ID))
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.compatibilityScore").value(78))
                 .andExpect(jsonPath("$.data.requestContext.companyName").value("현대오토에버"));
@@ -166,7 +179,7 @@ class CompatibilityControllerTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(userId, null, List.of()));
 
-        given(companyMatchingService.analyzeCompatibility(any(), eq(userId)))
+        given(analysisService.analyze(eq(AnalysisType.COMPANY_COMPATIBILITY), any(), eq(userId)))
                 .willThrow(new FastAPITimeoutException("FastAPI 응답 타임아웃"));
 
         mockMvc.perform(post("/api/company/compatibility")
@@ -181,6 +194,63 @@ class CompatibilityControllerTest {
                                 }
                                 """))
                 .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    // ─────────────────────────────────────────
+    // 공통 분석 실행 경로 계약 (US1)
+    // ─────────────────────────────────────────
+
+    private static final Long USER_ID = 1L;
+    private static final String NEW_TEST_BODY = """
+            {
+              "userBirthDate": "1998-05-07",
+              "userBirthTime": "14:30",
+              "targetRole": {"category": "TECH_BACKEND", "detailName": "백엔드 개발자"},
+              "companyName": "현대오토에버",
+              "companyFoundingDate": "2000-04-10",
+              "companyFoundingTime": "12:00"
+            }
+            """;
+
+    private static Saju saved(Long id, Long userId) {
+        return AnalysisControllerTestSupport.savedAnalysis(AnalysisType.COMPANY_COMPATIBILITY, id, userId, MOCK_RESPONSE);
+    }
+
+    private static void authenticate(Long userId) {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(userId, null, List.of()));
+    }
+
+    @Test
+    @DisplayName("같은 입력을 두 번 보내면 매번 새 분석의 서로 다른 숫자 ID를 받는다")
+    void shouldReturnNewNumericIdEachTime_WhenSameInputRepeated() throws Exception {
+        // Given
+        authenticate(USER_ID);
+        given(analysisService.analyze(eq(AnalysisType.COMPANY_COMPATIBILITY), any(), eq(USER_ID)))
+                .willReturn(saved(SAVED_ID, USER_ID), saved(SAVED_ID + 1, USER_ID));
+
+        // When & Then
+        mockMvc.perform(post("/api/company/compatibility").contentType(MediaType.APPLICATION_JSON).content(NEW_TEST_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.compatibilityId").isNumber())
+                .andExpect(jsonPath("$.data.compatibilityId").value(SAVED_ID));
+        mockMvc.perform(post("/api/company/compatibility").contentType(MediaType.APPLICATION_JSON).content(NEW_TEST_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.compatibilityId").value(SAVED_ID + 1));
+        verify(analysisService, times(2)).analyze(eq(AnalysisType.COMPANY_COMPATIBILITY), any(), eq(USER_ID));
+    }
+
+    @Test
+    @DisplayName("인증 사용자 없이 컨트롤러에 도달하면 분석을 거부한다 (기존 UnauthorizedException → 403 정책, 보안 필터의 401은 CareerApiControllerTest)")
+    void shouldReject_WhenNoAuthenticatedUser() throws Exception {
+        // Given
+        given(analysisService.analyze(eq(AnalysisType.COMPANY_COMPATIBILITY), any(), isNull()))
+                .willThrow(new UnauthorizedException("인증이 필요합니다."));
+
+        // When & Then
+        mockMvc.perform(post("/api/company/compatibility").contentType(MediaType.APPLICATION_JSON).content(NEW_TEST_BODY))
+                .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success").value(false));
     }
 }

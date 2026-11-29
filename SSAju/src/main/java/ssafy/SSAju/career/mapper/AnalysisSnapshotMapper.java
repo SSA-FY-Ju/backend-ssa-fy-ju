@@ -3,6 +3,7 @@ package ssafy.SSAju.career.mapper;
 import org.springframework.stereotype.Component;
 import ssafy.SSAju.career.converter.CareerJsonObjectMapperSupport;
 import ssafy.SSAju.career.entity.Manse;
+import ssafy.SSAju.career.entity.Saju;
 import ssafy.SSAju.career.enums.AnalysisType;
 import ssafy.SSAju.career.enums.ErrorMessageConstants;
 import ssafy.SSAju.dto.external.FastAPIResponse;
@@ -60,6 +61,20 @@ public class AnalysisSnapshotMapper {
             return MAPPER.writeValueAsString(node);
         } catch (JacksonException e) {
             throw new DataAccessException(ErrorMessageConstants.ANALYSIS_JSON_WRITE_FAILED.getMessage(), e);
+        }
+    }
+
+    /**
+     * 저장된 분석을 유형별 응답 DTO로 읽고 분석 ID 필드에 {@code saju.id}를 넣는다. 저장 시점의 결과를
+     * 그대로 돌려주며 현재 연도·모델로 다시 계산하지 않는다.
+     */
+    public <T> T toResponse(Saju saju, Class<T> responseType) {
+        try {
+            ObjectNode node = (ObjectNode) MAPPER.readTree(saju.getResultJson());
+            node.put(idField(saju.getAnalysisType()), saju.getId());
+            return MAPPER.treeToValue(node, responseType);
+        } catch (JacksonException | ClassCastException e) {
+            throw new DataAccessException(ErrorMessageConstants.ANALYSIS_JSON_READ_FAILED.getMessage(), e);
         }
     }
 

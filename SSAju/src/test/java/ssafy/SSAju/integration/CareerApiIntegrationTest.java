@@ -6,15 +6,22 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 import ssafy.SSAju.career.caller.ConsultationOpenAICaller;
 import ssafy.SSAju.dto.external.FastAPIResponse;
 import ssafy.SSAju.entity.User;
 import ssafy.SSAju.entity.enums.UserRole;
 import ssafy.SSAju.entity.enums.UserStatus;
+import ssafy.SSAju.repository.ManseRepository;
+import ssafy.SSAju.repository.SajuRepository;
 import ssafy.SSAju.repository.SajuResultRepository;
 import ssafy.SSAju.repository.UserProfileRepository;
 import ssafy.SSAju.repository.UserRepository;
@@ -39,10 +46,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * 진정한 통합 테스트: 외부 API(FastAPI, OpenAI) 경계만 mock하고
  * 서비스·리포지토리는 실제 빈으로 두어 DB 저장·연쇄 호출을 검증합니다.
+ *
+ * <p>새 저장 구조의 JSON 컬럼(manse.data_json 등)은 H2에서 문자열이 JSON 문자열 값으로 감싸져
+ * 저장·재조회 왕복이 깨지므로 실제 MySQL에서 실행한다.
  */
+@Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @DisplayName("Career API 통합 테스트 (T090) - 영속화·서비스 연쇄 검증")
 class CareerApiIntegrationTest {
+
+    @Container
+    static MySQLContainer<?> mysql = UnifiedAnalysisTestSupport.newMySqlContainer();
+
+    @DynamicPropertySource
+    static void mysqlProperties(DynamicPropertyRegistry registry) {
+        UnifiedAnalysisTestSupport.registerMySqlProperties(registry, mysql);
+    }
 
     @Autowired
     private WebApplicationContext context;
@@ -57,14 +76,20 @@ class CareerApiIntegrationTest {
     private ConsultationOpenAICaller openAICaller; // OpenAI 호출 차단
 
     @MockitoBean
-    private DailyApiUsageService dailyApiUsageService; // H2 호환 SQL 문제 방지
+    private DailyApiUsageService dailyApiUsageService; // 쿼터 경계는 AnalysisServiceTest·DailyQuota 테스트에서 검증
 
-    // ─── 실제 빈: 서비스·리포지토리 (H2 DB) ─────────────────────────
+    // ─── 실제 빈: 서비스·리포지토리 (MySQL) ─────────────────────────
     @Autowired
     private UserProfileRepository userProfileRepository;
 
     @Autowired
     private SajuResultRepository sajuResultRepository;
+
+    @Autowired
+    private SajuRepository sajuRepository;
+
+    @Autowired
+    private ManseRepository manseRepository;
 
     @Autowired
     private UserSajuAccessRepository userSajuAccessRepository;
@@ -90,6 +115,8 @@ class CareerApiIntegrationTest {
         feedbackRepository.deleteAll();
         userSajuAccessRepository.deleteAll();
         sajuResultRepository.deleteAll();
+        sajuRepository.deleteAll();
+        manseRepository.deleteAll();
         userProfileRepository.deleteAll();
         userRepository.deleteAll();
 
@@ -105,6 +132,10 @@ class CareerApiIntegrationTest {
                 .build());
         String token = jwtUtil.generateAccessToken(testUser.getId(), testUser.getEmail(), testUser.getRole().name());
         authHeader = "Bearer " + token;
+
+        // FastAPI stub: 만세력 최초 저장은 응답 원문을 그대로 사용한다
+        given(sajuDataService.fetchRawSajuFromFastAPI(any(), any()))
+                .willReturn(UnifiedAnalysisTestSupport.manseDataJson());
 
         // FastAPI stub: 실제 사주 데이터 형태로 구성
         given(sajuDataService.fetchSajuFromFastAPI(any(), any()))
@@ -122,7 +153,7 @@ class CareerApiIntegrationTest {
     // ─────────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("T090-1: 관운 분석 요청 → UserProfile·SajuResult가 DB에 저장됨")
+    @DisplayName("T090-1: 관운 분석 요청 → UserProfile·Manse·Saju가 DB에 저장되고 숫자 ID를 반환")
     void careerTiming_persistsUserProfileAndSajuResult() throws Exception {
         // When
         mockMvc.perform(post("/api/career/timing")
@@ -134,16 +165,19 @@ class CareerApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.favoredPeriod").isNotEmpty())
-                .andExpect(jsonPath("$.data.confidenceScore").isNumber());
+                .andExpect(jsonPath("$.data.confidenceScore").isNumber())
+                .andExpect(jsonPath("$.data.sajuResultId").isNumber());
 
-        // Then: 실제 DB 저장 검증
+        // Then: 실제 DB 저장 검증 (새 저장 구조)
         assertThat(userProfileRepository.count()).isEqualTo(1);
-        assertThat(sajuResultRepository.count()).isEqualTo(1);
+        assertThat(manseRepository.count()).isEqualTo(1);
+        assertThat(sajuRepository.count()).isEqualTo(1);
+        assertThat(sajuResultRepository.count()).isZero();
     }
 
     @Test
-    @DisplayName("T090-2: 동일 생년월일시 중복 요청 → DB에 1건만 유지 (멱등성 보장)")
-    void careerTiming_duplicateRequest_idempotent() throws Exception {
+    @DisplayName("T090-2: 동일 생년월일시 2회 요청 → 분석은 2건, 프로필·만세력은 1건 공유")
+    void careerTiming_duplicateRequest_createsNewAnalysisEachTime() throws Exception {
         String body = """
                 {"birthDate": "1990-10-10", "birthTime": "14:30"}
                 """;
@@ -157,9 +191,10 @@ class CareerApiIntegrationTest {
                     .andExpect(status().isOk());
         }
 
-        // Then: Race Condition 방지 - SajuResult는 1건만 유지
+        // Then: 요청마다 새 분석, 기초 자료만 재사용
         assertThat(userProfileRepository.count()).isEqualTo(1);
-        assertThat(sajuResultRepository.count()).isEqualTo(1);
+        assertThat(manseRepository.count()).isEqualTo(1);
+        assertThat(sajuRepository.count()).isEqualTo(2);
     }
 
     // ─────────────────────────────────────────────────────────────────
