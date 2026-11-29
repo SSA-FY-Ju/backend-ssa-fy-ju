@@ -60,7 +60,8 @@ public final class UnifiedAnalysisTestSupport {
 
     public static void registerMySqlProperties(DynamicPropertyRegistry registry, MySQLContainer<?> mysql) {
         registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
-        registry.add("spring.datasource.url", mysql::getJdbcUrl);
+        // 일일 쿼터 upsert가 영향 행 수(1=INSERT, 2=UPDATE, 0=한도 초과)에 의존하므로 운영과 같게 둔다.
+        registry.add("spring.datasource.url", () -> mysql.getJdbcUrl() + "?useAffectedRows=true");
         registry.add("spring.datasource.username", mysql::getUsername);
         registry.add("spring.datasource.password", mysql::getPassword);
         registry.add("spring.jpa.database-platform", () -> "org.hibernate.dialect.MySQLDialect");
