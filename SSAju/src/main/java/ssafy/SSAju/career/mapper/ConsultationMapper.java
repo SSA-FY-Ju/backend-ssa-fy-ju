@@ -9,6 +9,7 @@ import ssafy.SSAju.career.entity.CareerFortune;
 import ssafy.SSAju.career.entity.SajuFullData;
 import ssafy.SSAju.career.entity.SajuResult;
 import ssafy.SSAju.career.enums.TenGodConstants;
+import ssafy.SSAju.career.provider.SajuAnalysisFacade;
 import ssafy.SSAju.dto.external.CareerAdviceResponse;
 import ssafy.SSAju.dto.external.FastAPIResponse;
 import ssafy.SSAju.dto.response.ConsultationResponse;
@@ -69,6 +70,35 @@ public class ConsultationMapper {
                                             Long consultationId,
                                             CareerAdviceResponse advice,
                                             String modelVersion) {
+        return assemble(consultationId, sajuData, tenGodDistribution, dayMaster,
+                favoredPeriod, confidenceScore, reasoning, advice, modelVersion,
+                LocalDate.now(clock).getYear());
+    }
+
+    /**
+     * 새 저장 구조용: 분석 ID 없이 완성된 컨설팅 결과를 만든다. analysisSummary의 연도는 요청 시작
+     * 시점에 확정한 분석 연도를 쓰며, 저장 후 조회 시 다시 만들지 않는다.
+     */
+    public ConsultationResponse toSnapshot(FastAPIResponse sajuData,
+                                           SajuAnalysisFacade.SajuAnalysisContext ctx,
+                                           CareerAdviceResponse advice,
+                                           String modelVersion,
+                                           int analysisYear) {
+        return assemble(null, sajuData, ctx.tenGodDistribution(), ctx.dayMaster(),
+                ctx.favoredPeriod(), ctx.confidenceScore(), ctx.reasoning(), advice, modelVersion,
+                analysisYear);
+    }
+
+    private ConsultationResponse assemble(Long consultationId,
+                                          FastAPIResponse sajuData,
+                                          TenGodDistribution tenGodDistribution,
+                                          String dayMaster,
+                                          String favoredPeriod,
+                                          int confidenceScore,
+                                          String reasoning,
+                                          CareerAdviceResponse advice,
+                                          String modelVersion,
+                                          int analysisYear) {
         Map<String, String> tenGodCharacteristics = buildTenGodCharacteristics(tenGodDistribution);
         ConsultationResponse.SajuProfile sajuProfile = new ConsultationResponse.SajuProfile(
                 dayMaster,
@@ -80,7 +110,7 @@ public class ConsultationMapper {
                 tenGodCharacteristics
         );
         String analysisSummary = buildAnalysisSummary(
-                dayMaster, tenGodDistribution, sajuData.fiveElements(), favoredPeriod);
+                dayMaster, tenGodDistribution, sajuData.fiveElements(), favoredPeriod, analysisYear);
 
         return new ConsultationResponse(
                 consultationId,
@@ -180,6 +210,15 @@ public class ConsultationMapper {
                                         TenGodDistribution tenGodDistribution,
                                         Map<String, Integer> fiveElements,
                                         String favoredPeriod) {
+        return buildAnalysisSummary(dayMaster, tenGodDistribution, fiveElements, favoredPeriod,
+                LocalDate.now(clock).getYear());
+    }
+
+    private String buildAnalysisSummary(String dayMaster,
+                                        TenGodDistribution tenGodDistribution,
+                                        Map<String, Integer> fiveElements,
+                                        String favoredPeriod,
+                                        int analysisYear) {
         String dominantElements = (fiveElements == null || fiveElements.isEmpty())
                 ? "정보 없음"
                 : fiveElements.entrySet().stream()
@@ -194,8 +233,7 @@ public class ConsultationMapper {
 
         // CareerFortune이 없는 경우(favoredPeriod=null) UI에 "(null)" 노출 방지
         String periodInfo = (favoredPeriod != null) ? favoredPeriod : "분석 미포함";
-        int currentYear = LocalDate.now(clock).getYear();
         return "%s 일간 · 오행 %s 강세 · %s 기반 | %d년 12개월 타임라인 + 관운 분석 (%s)"
-                .formatted(dayMaster, dominantElements, tenGodSummary, currentYear, periodInfo);
+                .formatted(dayMaster, dominantElements, tenGodSummary, analysisYear, periodInfo);
     }
 }
