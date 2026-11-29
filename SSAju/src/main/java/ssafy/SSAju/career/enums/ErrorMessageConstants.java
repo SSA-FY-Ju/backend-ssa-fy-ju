@@ -85,6 +85,8 @@ public enum ErrorMessageConstants {
     ANALYSIS_TIME_CONTEXT_INVALID("INVALID_SAJU_DATA", "분석 시간 문맥이 유효하지 않습니다."),
     ANALYSIS_TYPE_UNSUPPORTED("INVALID_SAJU_DATA", "지원하지 않는 분석 유형입니다."),
     ANALYSIS_SNAPSHOT_REQUIRED("INVALID_SAJU_DATA", "분석 입력·결과 스냅샷은 필수입니다."),
+    ANALYSIS_JSON_WRITE_FAILED("DATABASE_ERROR", "분석 입력·결과를 JSON으로 변환하지 못했습니다."),
+    ANALYSIS_JSON_READ_FAILED("DATABASE_ERROR", "저장된 분석 JSON을 읽지 못했습니다."),
 
     // === Null 검증 예외 메시지 ===
     SAJU_DATA_NULL("INVALID_SAJU_DATA", "사주 데이터는 null이 아니어야 합니다"),
