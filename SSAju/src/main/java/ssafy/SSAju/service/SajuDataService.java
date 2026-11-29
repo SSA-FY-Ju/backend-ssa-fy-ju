@@ -21,6 +21,7 @@ import ssafy.SSAju.exception.InvalidSajuDataException;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.function.Function;
 
 @Slf4j
 @Service
@@ -30,6 +31,8 @@ public class SajuDataService {
     @Qualifier("fastApiRestClient")
     private final RestClient fastApiRestClient;
     private final RequestValidator requestValidator;
+
+    private static final String CALCULATE_URI = "/api/saju/calculate";
 
     /**
      * FastAPI에서 사주 데이터를 조회합니다.
@@ -45,16 +48,33 @@ public class SajuDataService {
             backoff = @Backoff(delay = 1000, multiplier = 2.0)
     )
     public FastAPIResponse fetchSajuFromFastAPI(LocalDate birthDate, LocalTime birthTime) {
-        requestValidator.validateBirthInfo(birthDate, birthTime);
+        return callFastApi(birthDate, birthTime,
+                response -> response.toEntity(FastAPIResponse.class).getBody());
+    }
 
+    /**
+     * FastAPI 응답 본문을 해석하지 않고 원문 문자열 그대로 돌려줍니다. 만세력 최초 저장에 사용하며
+     * 호출자가 한 번 파싱·검증한 뒤 이 원문을 그대로 저장합니다. 재시도 정책은
+     * {@link #fetchSajuFromFastAPI}와 같습니다.
+     */
+    @Retryable(
+            retryFor = {ResourceAccessException.class, HttpServerErrorException.class},
+            maxAttempts = 3,
+            backoff = @Backoff(delay = 1000, multiplier = 2.0)
+    )
+    public String fetchRawSajuFromFastAPI(LocalDate birthDate, LocalTime birthTime) {
+        return callFastApi(birthDate, birthTime, response -> response.body(String.class));
+    }
+
+    private <T> T callFastApi(LocalDate birthDate, LocalTime birthTime,
+                              Function<RestClient.ResponseSpec, T> bodyReader) {
+        requestValidator.validateBirthInfo(birthDate, birthTime);
         try {
-            return fastApiRestClient
+            return bodyReader.apply(fastApiRestClient
                     .post()
-                    .uri("/api/saju/calculate")
+                    .uri(CALCULATE_URI)
                     .body(new FastApiRequest(birthDate, birthTime))
-                    .retrieve()
-                    .toEntity(FastAPIResponse.class)
-                    .getBody();
+                    .retrieve());
         } catch (ResourceAccessException e) {
             // 네트워크/타임아웃 → @Retryable 재시도 대상
             log.warn("FastAPI 네트워크 오류 발생, 재시도 예정");
@@ -71,25 +91,56 @@ public class SajuDataService {
         }
     }
 
+    // @Recover는 반환 타입이 같은 메서드에만 연결되므로 두 조회 메서드에 각각 둔다.
+
     @Recover
     public FastAPIResponse recoverFromTimeout(ResourceAccessException ex,
                                               LocalDate birthDate, LocalTime birthTime) {
-        log.error("FastAPI 타임아웃: 재시도 후 최종 실패", ex);
-        throw new FastAPITimeoutException("FastAPI 응답 시간 초과", ex);
+        throw timeoutFailure(ex);
     }
 
     @Recover
     public FastAPIResponse recoverFromServerError(HttpServerErrorException ex,
                                                    LocalDate birthDate, LocalTime birthTime) {
-        log.error("FastAPI 서버 오류: 재시도 후 최종 실패 statusCode={}", ex.getStatusCode(), ex);
-        throw new ExternalApiException("FastAPI 서버 오류", ex);
+        throw serverFailure(ex);
     }
 
     @Recover
     public FastAPIResponse recoverFromOtherError(RuntimeException ex,
                                                   LocalDate birthDate, LocalTime birthTime) {
-        log.error("FastAPI 호출 실패 (재시도 불가)", ex);
-        throw new InvalidSajuDataException(ErrorMessageConstants.FASTAPI_CALL_FAILED.getMessage(), ex);
+        throw otherFailure(ex);
     }
 
+    @Recover
+    public String recoverRawFromTimeout(ResourceAccessException ex,
+                                        LocalDate birthDate, LocalTime birthTime) {
+        throw timeoutFailure(ex);
+    }
+
+    @Recover
+    public String recoverRawFromServerError(HttpServerErrorException ex,
+                                            LocalDate birthDate, LocalTime birthTime) {
+        throw serverFailure(ex);
+    }
+
+    @Recover
+    public String recoverRawFromOtherError(RuntimeException ex,
+                                           LocalDate birthDate, LocalTime birthTime) {
+        throw otherFailure(ex);
+    }
+
+    private static RuntimeException timeoutFailure(ResourceAccessException ex) {
+        log.error("FastAPI 타임아웃: 재시도 후 최종 실패", ex);
+        return new FastAPITimeoutException("FastAPI 응답 시간 초과", ex);
+    }
+
+    private static RuntimeException serverFailure(HttpServerErrorException ex) {
+        log.error("FastAPI 서버 오류: 재시도 후 최종 실패 statusCode={}", ex.getStatusCode(), ex);
+        return new ExternalApiException("FastAPI 서버 오류", ex);
+    }
+
+    private static RuntimeException otherFailure(RuntimeException ex) {
+        log.error("FastAPI 호출 실패 (재시도 불가)", ex);
+        return new InvalidSajuDataException(ErrorMessageConstants.FASTAPI_CALL_FAILED.getMessage(), ex);
+    }
 }

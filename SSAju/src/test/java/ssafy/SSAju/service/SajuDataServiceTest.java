@@ -154,4 +154,57 @@ class SajuDataServiceTest {
                 .isInstanceOf(ResourceAccessException.class)
                 .hasMessageContaining("Connection refused");
     }
+
+    // ─────────────────────────────────────────
+    // 원문 조회 (만세력 최초 저장용)
+    // ─────────────────────────────────────────
+
+    @Test
+    @DisplayName("원문 조회 → 응답 본문 문자열을 변형 없이 반환")
+    void shouldReturnRawBodyAsIs_WhenFetchingRawSaju() {
+        // Given
+        setupRestClientChain();
+        String raw = "{\"heavenlyStems\":[\"庚\",\"甲\",\"己\",\"丁\"],\"extra\":{\"kept\":true}}";
+        given(responseSpec.body(String.class)).willReturn(raw);
+
+        // When
+        String result = service.fetchRawSajuFromFastAPI(BIRTH_DATE, BIRTH_TIME);
+
+        // Then
+        assertThat(result).isEqualTo(raw);
+    }
+
+    @Test
+    @DisplayName("원문 조회 - 생년월일 null → 외부 호출 전에 InvalidSajuDataException")
+    void shouldThrowBeforeCall_WhenFetchingRawSajuWithoutBirthDate() {
+        assertThatThrownBy(() -> service.fetchRawSajuFromFastAPI(null, BIRTH_TIME))
+                .isInstanceOf(InvalidSajuDataException.class);
+    }
+
+    @Test
+    @DisplayName("원문 조회 - FastAPI 4xx → InvalidSajuDataException (재시도 없음)")
+    void shouldThrowInvalidSajuData_WhenFetchingRawSajuReturns4xx() {
+        // Given
+        setupRestClientChain();
+        given(responseSpec.body(String.class)).willThrow(HttpClientErrorException.create(
+                "Bad Request", HttpStatus.BAD_REQUEST, "Bad Request", null, null, null));
+
+        // When & Then
+        assertThatThrownBy(() -> service.fetchRawSajuFromFastAPI(BIRTH_DATE, BIRTH_TIME))
+                .isInstanceOf(InvalidSajuDataException.class);
+    }
+
+    @Test
+    @DisplayName("원문 조회 - FastAPI 5xx → 원본 예외 재전파 (재시도 트리거)")
+    void shouldRethrowServerError_WhenFetchingRawSajuReturns5xx() {
+        // Given
+        setupRestClientChain();
+        given(responseSpec.body(String.class)).willThrow(HttpServerErrorException.create(
+                "Internal Server Error", HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error",
+                null, null, null));
+
+        // When & Then
+        assertThatThrownBy(() -> service.fetchRawSajuFromFastAPI(BIRTH_DATE, BIRTH_TIME))
+                .isInstanceOf(HttpServerErrorException.class);
+    }
 }
