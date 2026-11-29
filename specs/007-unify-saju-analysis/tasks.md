@@ -6,7 +6,7 @@
 
 **입력 문서**: [명세](spec.md), [구현 계획](plan.md), [설계 결정](research.md), [데이터 모델](data-model.md), [API 계약](contracts/api.md), [저장 계약](contracts/storage.md), [전환 절차](quickstart.md).
 
-**상태**: PR #54의 최신 커밋 `4241d84` 기준으로 완료가 확인된 T002·T003·T004만 체크했다. 닫힌 후속 PR #55~#62 및 로컬 미커밋 구현은 완료 근거에서 제외한다. 체크는 승인·머지·운영 반영을 뜻하지 않는다.
+**상태**: PR #54의 최신 커밋 `4241d84` 기준으로 T002·T003·T004를 체크했다. 단계 2 재진행(`feat/007-foundation-completion`)에서 develop 코드 대조와 전체 테스트로 T001·T007·T008·T009·T011·T012를 확인했다. T010은 만세력 조회·생성을 T020에서 구현하므로 T020과 함께 체크한다. 닫힌 후속 PR #55~#62 및 로컬 미커밋 구현은 완료 근거에서 제외한다. 체크는 승인·머지·운영 반영을 뜻하지 않는다.
 
 **리뷰 반영**: #54의 JSON 원문 저장·파생 날짜 계산·생성 경합 예외 전파·사용자 행 잠금 제거 방향에 맞춰 작업 설명을 정리했다. 불필요해진 T005·T006은 삭제하고 다른 작업 ID는 유지한다. 요청·외부 응답 검증과 소유권 검사, 탈퇴 DB 변경의 원자성은 유지한다. 다른 설계 문서와 로컬 DDL의 동기화는 T074에서 수행한다.
 
@@ -34,7 +34,7 @@
 
 **독립 검증**: Java 21·Gradle·Docker 사용 조건과 기존 테스트 기준을 기록하고 합성 자료로만 테스트를 준비한다.
 
-- [ ] T001 `SSAju/build.gradle`, `SSAju/gradle/wrapper/gradle-wrapper.properties`와 `specs/007-unify-saju-analysis/quickstart.md`를 기준으로 Java 21·기존 MySQL/Redis Testcontainers·외부 API stub·테스트 명령을 확인하고 구현 시작 시 기존 테스트 결과를 `specs/007-unify-saju-analysis/local/implementation-checks.md`에 기록한다. 실제 운영 DB나 외부 분석 API는 호출하지 않는다.
+- [x] T001 `SSAju/build.gradle`, `SSAju/gradle/wrapper/gradle-wrapper.properties`와 `specs/007-unify-saju-analysis/quickstart.md`를 기준으로 Java 21·기존 MySQL/Redis Testcontainers·외부 API stub·테스트 명령을 확인하고 구현 시작 시 기존 테스트 결과를 `specs/007-unify-saju-analysis/local/implementation-checks.md`에 기록한다. 실제 운영 DB나 외부 분석 API는 호출하지 않는다.
 - [x] T002 [P] 세 유형의 ID 없는 완성 스냅샷과 만세력·고정 시각에 대한 합성 자료를 `SSAju/src/test/resources/analysis/manse-data.json`, `SSAju/src/test/resources/analysis/saju-result.json`, `SSAju/src/test/resources/analysis/consultation-result.json`, `SSAju/src/test/resources/analysis/compatibility-result.json`에 작성한다. 실제 개인정보와 과거 DB 원본을 넣지 않는다.
 - [x] T003 [P] 기존 `SSAju/src/test/java/ssafy/SSAju/integration/CareerResultJsonStorageIntegrationTest.java`와 `SSAju/src/test/java/ssafy/SSAju/concurrency/RedisTestSupport.java`의 패턴으로 `SSAju/src/test/java/ssafy/SSAju/integration/UnifiedAnalysisTestSupport.java`를 준비한다. 외부 API 격리·고정 Clock·합성 사용자/공유 프로필·MySQL/Redis 설정을 재사용하고 테스트 전용 DB만 사용한다. Redis 초기화는 StringRedisTemplate 또는 RedisConnectionFactory를 통한 Spring Data Redis 방식으로 작성하며 RedissonClient 초기화 패턴을 복사하지 않는다.
 
@@ -47,12 +47,12 @@
 **독립 검증**: 새 저장 모델의 숫자 ID·JSON·필수 FK·유일 제약을 테스트 DB에서 검증한다. 운영 초기화나 DDL은 실행하지 않는다.
 
 - [x] T004 [P] `SSAju/src/main/java/ssafy/SSAju/career/domain/AnalysisTimeContext.java`에 요청당 한 번 확정하는 analysisDate 불변 record를 추가하고 연·월·대상 월은 필요할 때 계산한다. 쿼터 usageDate는 이 문맥으로 대체하지 않는다.
-- [ ] T007 `SSAju/src/main/java/ssafy/SSAju/career/entity/Manse.java`와 `SSAju/src/main/java/ssafy/SSAju/repository/ManseRepository.java`를 추가한다. 프로필 FK NOT NULL·UNIQUE, JSON 원문 문자열을 담는 data_json 하나, NOT NULL created_at을 두고 프로필 참조는 생성 후 변경하지 않는다. 생성자 필수값 검증은 validate로 분리한다.
-- [ ] T008 `SSAju/src/main/java/ssafy/SSAju/career/entity/Saju.java`와 `SSAju/src/main/java/ssafy/SSAju/repository/SajuRepository.java`를 추가한다. BIGINT AUTO_INCREMENT·Java Long·직접 소유자·유형·NOT NULL manse_id·created_at·입력/결과 JSON과 네 목록 인덱스를 매핑하고 중복 프로필 FK·history_at·결과 유일 제약·진행 상태를 두지 않는다. BIGINT ID/enum VARCHAR/신규 시각 DATETIME(6)·UTC는 로컬 DDL과 맞춘다. `SSAju/src/main/resources/application.yaml`에 spring.jpa.properties.hibernate.jdbc.time_zone=UTC를 명시하고 신규 Instant는 JDBC TIMESTAMP로 매핑한다. T007에 의존한다.
-- [ ] T009 `SSAju/src/main/java/ssafy/SSAju/entity/User.java`에 NULL 허용·non-unique 기본 프로필 FK와 참조 교체 메서드를 추가하고 `SSAju/src/main/java/ssafy/SSAju/career/entity/UserProfile.java`의 출생정보 불변·출생일시 유일 제약을 유지한다. 공유 자료에 삭제 연쇄 전파를 두지 않는다.
-- [ ] T010 `SSAju/src/main/java/ssafy/SSAju/career/provider/UserProfileProvider.java`에서 프로필 조회·최초 생성을 처리하고 기존 @DistributedLock을 제거한다. 만세력 조회·최초 생성은 분석 실행 경로에서 `SSAju/src/main/java/ssafy/SSAju/repository/ManseRepository.java`와 `SSAju/src/main/java/ssafy/SSAju/service/SajuDataService.java`를 사용한다. FastAPI 및 공통 계산은 트랜잭션 밖에서 수행하고 JSON 원문 저장만 짧게 처리한다. 프로필·만세력의 중복은 DB 유일 제약으로 막고 경합을 포함한 저장 오류는 전파한다. 동시 최초 요청의 외부 호출 중복은 허용한다. T007·T009에 의존한다.
-- [ ] T011 `SSAju/src/main/java/ssafy/SSAju/career/strategy/AnalysisStrategy.java`에 type/inputType/validateInput/analyze/validateResult 계약을 추가하며 analyze 인자에 AnalysisTimeContext를 처음부터 포함한다. 기존 세 AnalysisType·요청 DTO·검증을 사용하고 인증·쿼터·저장을 전략에 넣지 않는다. T004·T010에 의존한다.
-- [ ] T012 `SSAju/src/test/java/ssafy/SSAju/integration/UnifiedAnalysisStorageIntegrationTest.java`에서 모든 유형 manse 필수·BIGINT 자동 증가 ID·만세력 및 세 유형 입력/결과 JSON 원문 저장·조회·프로필/만세력 유일 제약·기본 FK NULL/non-unique·결과 중복 입력 허용을 검증한다. 테스트용 신규 모델만 확인하며 운영 초기화 SQL을 자동 실행하는 테스트는 만들지 않는다. T008·T009 완료 후 실행한다.
+- [x] T007 `SSAju/src/main/java/ssafy/SSAju/career/entity/Manse.java`와 `SSAju/src/main/java/ssafy/SSAju/repository/ManseRepository.java`를 추가한다. 프로필 FK NOT NULL·UNIQUE, JSON 원문 문자열을 담는 data_json 하나, NOT NULL created_at을 두고 프로필 참조는 생성 후 변경하지 않는다. 생성자 필수값 검증은 validate로 분리한다.
+- [x] T008 `SSAju/src/main/java/ssafy/SSAju/career/entity/Saju.java`와 `SSAju/src/main/java/ssafy/SSAju/repository/SajuRepository.java`를 추가한다. BIGINT AUTO_INCREMENT·Java Long·직접 소유자·유형·NOT NULL manse_id·created_at·입력/결과 JSON과 네 목록 인덱스를 매핑하고 중복 프로필 FK·history_at·결과 유일 제약·진행 상태를 두지 않는다. BIGINT ID/enum VARCHAR/신규 시각 DATETIME(6)·UTC는 로컬 DDL과 맞춘다. `SSAju/src/main/resources/application.yaml`에 spring.jpa.properties.hibernate.jdbc.time_zone=UTC를 명시하고 신규 Instant는 JDBC TIMESTAMP로 매핑한다. T007에 의존한다.
+- [x] T009 `SSAju/src/main/java/ssafy/SSAju/entity/User.java`에 NULL 허용·non-unique 기본 프로필 FK와 참조 교체 메서드를 추가하고 `SSAju/src/main/java/ssafy/SSAju/career/entity/UserProfile.java`의 출생정보 불변·출생일시 유일 제약을 유지한다. 공유 자료에 삭제 연쇄 전파를 두지 않는다.
+- [ ] T010 `SSAju/src/main/java/ssafy/SSAju/career/provider/UserProfileProvider.java`에서 프로필 조회·최초 생성을 처리하고 기존 @DistributedLock을 제거한다. 만세력 조회·최초 생성은 별도 provider 없이 T020의 분석 실행 경로에서 `SSAju/src/main/java/ssafy/SSAju/repository/ManseRepository.java`와 `SSAju/src/main/java/ssafy/SSAju/service/SajuDataService.java`를 사용한다. SajuDataService는 FastAPI 응답 본문을 문자열 원문으로 받고, 원문을 FastAPIResponse로 한 번 파싱해 기존 SajuValidator로 검증한 뒤 원문 그대로 data_json에 저장한다. 재사용 시에는 다시 검증하지 않는다. FastAPI 호출은 트랜잭션 밖에서 수행하고 저장만 짧게 처리한다. 프로필·만세력의 중복은 DB 유일 제약으로 막고 경합을 포함한 저장 오류는 전파한다. 동시 최초 요청의 외부 호출 중복은 허용한다. T007·T009에 의존한다.
+- [x] T011 `SSAju/src/main/java/ssafy/SSAju/career/strategy/AnalysisStrategy.java`에 supports/analyze 계약을 추가하며 analyze는 요청·저장된 만세력·AnalysisTimeContext를 받아 검증된 결과 JSON 문자열을 돌려준다. 요청 DTO는 `SSAju/src/main/java/ssafy/SSAju/dto/request/AnalysisRequest.java`(sealed, birthInfo)를 구현하고 공통 서비스는 출생정보만 읽는다. 유형별 필드 해석·외부 조회·계산·프롬프트·결과 검증은 전략이 맡고 인증·쿼터·프로필/만세력 확보·저장은 전략에 넣지 않는다. 기존 세 AnalysisType·요청 DTO·검증을 사용한다. T004·T010에 의존한다.
+- [x] T012 `SSAju/src/test/java/ssafy/SSAju/integration/UnifiedAnalysisStorageIntegrationTest.java`에서 모든 유형 manse 필수·BIGINT 자동 증가 ID·만세력 및 세 유형 입력/결과 JSON 원문 저장·조회·프로필/만세력 유일 제약·기본 FK NULL/non-unique·결과 중복 입력 허용을 검증한다. 테스트용 신규 모델만 확인하며 운영 초기화 SQL을 자동 실행하는 테스트는 만들지 않는다. T008·T009 완료 후 실행한다.
 
 **완료 기준**: 위 독립 검증의 실제 결과를 확인한 뒤 관련 체크박스를 표시한다. 문서 존재만으로 구현·운영 검증을 완료 처리하지 않는다.
 
