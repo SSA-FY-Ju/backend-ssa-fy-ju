@@ -94,7 +94,7 @@ SSAju/src/test/java/ssafy/SSAju/
 6. 별도 SajuWriteService가 사용자·유형·실제 사용한 만세력·payload를 검증하고 숫자 ID 결과 한 건을 커밋한다.
 7. 차감 이후부터 저장 프록시 반환까지의 실패만 원래 날짜로 보상한다. 커밋 후 응답 생성/전송은 보상 범위 밖이다.
 
-전략 인터페이스는 supports/analyze 두 메서드로 한정하며 analyze는 요청·저장된 만세력·AnalysisTimeContext를 받아 검증된 결과 JSON 문자열을 돌려준다. 요청 DTO는 sealed AnalysisRequest를 구현하고 공통 서비스는 birthInfo()로 출생정보만 읽는다. 유형별 필드 해석·외부 조회·점수 계산·프롬프트 조립과 OpenAI 호출·결과 검증은 전략 안에서 끝내며 각 전략은 자기 요청 타입만 확인한다. 공통 서비스가 인증·쿼터·프로필/만세력 확보·저장을 책임진다. 기존 결과 캐시·결과 단위 분산락·업데이트·승자 반환 경로는 제거한다. 프로필 생성에도 분산락을 사용하지 않으므로 모든 호출 제거 후 사용처 없는 DistributedLock 어노테이션·Aspect·락 전용 설정·Redisson 의존성을 정리한다. 인증용 Redis와 사용자 행 DB 잠금은 유지한다. RedissonClient로 Redis를 초기화하던 인증 통합 테스트는 같은 변경 단위에서 Spring Data Redis 방식으로 교체하고 Redisson 제거 후 기본 Lettuce 연결에서도 인증·탈퇴 회귀를 검증한다.
+전략 인터페이스는 supports/analyze 두 메서드로 한정하며 analyze는 요청·저장된 만세력·AnalysisTimeContext를 받아 저장할 입력 JSON과 검증된 결과 JSON을 함께 담은 AnalysisOutcome(inputJson, resultJson)을 돌려준다(궁합의 실제 회사 설립일·취득 경로처럼 전략 안에서만 확정되는 입력 때문). 요청 DTO는 sealed AnalysisRequest를 구현하고 공통 서비스는 birthInfo()로 출생정보만 읽는다. 유형별 필드 해석·외부 조회·점수 계산·프롬프트 조립과 OpenAI 호출·결과 검증은 전략 안에서 끝내며 각 전략은 자기 요청 타입만 확인한다. 공통 서비스가 인증·쿼터·프로필/만세력 확보·저장을 책임진다. 기존 결과 캐시·결과 단위 분산락·업데이트·승자 반환 경로는 제거한다. 프로필 생성에도 분산락을 사용하지 않으므로 모든 호출 제거 후 사용처 없는 DistributedLock 어노테이션·Aspect·락 전용 설정·Redisson 의존성을 정리한다. 인증용 Redis와 사용자 행 DB 잠금은 유지한다. RedissonClient로 Redis를 초기화하던 인증 통합 테스트는 같은 변경 단위에서 Spring Data Redis 방식으로 교체하고 Redisson 제거 후 기본 Lettuce 연결에서도 인증·탈퇴 회귀를 검증한다.
 
 기본 출생정보 조회·저장은 분석 실행과 분리한다. 인증 사용자 FK만 저장하며 프로필이 없으면 출생정보 유일 제약으로 생성한다. 기본값 변경은 공유 행 수정 없이 참조를 교체한다. 외부 호출·만세력/결과 생성·쿼터 차감은 없고 분석 수행은 기본값을 자동 변경하지 않는다. 과거 결과와 진행 중 요청의 확정 입력도 유지한다.
 
