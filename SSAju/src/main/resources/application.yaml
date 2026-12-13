@@ -8,17 +8,9 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
 
-  jackson:
-    time-zone: Asia/Seoul
-    # write-dates-as-timestamps 제거: Jackson 3.x SerializationFeature에서 삭제됨 → JacksonConfig 참고
-
   jpa:
     hibernate:
       ddl-auto: ${JPA_DDL_AUTO:validate}
-    show-sql: ${SHOW_SQL:false}
-    properties:
-      hibernate:
-        format_sql: true
 
   data:
     redis:
@@ -28,77 +20,12 @@ spring:
 
   ai:
     retry:
-      # Spring AI 자체 내부 재시도(기본 max-attempts=10, backoff 2s*5배수 최대 3분) 비활성화.
-      # ConsultationOpenAICaller의 @Retryable과 이중으로 겹치면 최악의 경우 요청 하나가
-      # 1시간 넘게 재시도를 반복하는 문제가 있어(US2/T022-2 실측), 재시도 주체를 하나로 일원화한다.
       max-attempts: 0
     openai:
       api-key: ${OPENAI_API_KEY}
       chat:
         options:
           model: gpt-4o-mini
-          response-format:
-            type: JSON_OBJECT
-
-  task:
-    execution:
-      shutdown:
-        await-termination: true
-        await-termination-period: 30s
-      pool:
-        core-size: 5
-        max-size: 10
-        queue-capacity: 100
-      thread-name-prefix: "ssaju-async-"
-    scheduling:
-      shutdown:
-        await-termination: true
-        await-termination-period: 30s
-      pool:
-        size: 5
-      thread-name-prefix: "ssaju-scheduler-"
-
-springdoc:
-  swagger-ui:
-    path: ${SWAGGER_UI_PATH:/swagger-ui.html}
-    supported-submit-methods: []
-    enabled: true
-    doc-expansion: list
-  api-docs:
-    path: /v3/api-docs
-    enabled: true
-
-jwt:
-  secret: ${JWT_SECRET}
-  access-token-expiration: ${JWT_ACCESS_TOKEN_EXPIRATION:3600000}     # 1시간 (ms) 기본값
-  refresh-token-expiration: ${JWT_REFRESH_TOKEN_EXPIRATION:604800000} # 7일 (ms) 기본값
-
-cors:
-  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
-  allowed-headers: ${CORS_ALLOWED_HEADERS:Authorization,Content-Type,x-vercel-proxy}
 
 server:
   shutdown: graceful
-  cookie:
-    secure: true   # 로컬 개발 시 application-local.yaml에서 false로 오버라이드
-
-redisson:
-  lock:
-    wait-time-ms: ${REDISSON_LOCK_WAIT_TIME_MS:2000}
-    lease-time-ms: ${REDISSON_LOCK_LEASE_TIME_MS:5000}
-
-saju:
-  fastapi:
-    url: ${FASTAPI_URL}
-    timeout-seconds: 3
-    max-retries: 2
-
-  openai:
-    timeout-seconds: 60
-    max-retries: 1
-
-  public-data:
-    url: ${PUBLIC_DATA_API_URL}
-    api-key: ${PUBLIC_DATA_API_KEY}
-    timeout-seconds: 5
-    max-retries: 1
