@@ -1,0 +1,62 @@
+name: ssaju-stg
+
+services:
+  backend:
+    image: hariaus/ssaju-backend:stg
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: stg
+      DB_URL: jdbc:mysql://mysql:3306/ssaju
+      DB_USERNAME: ssaju
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    logging:
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ssaju
+      MYSQL_USER: ssaju
+      MYSQL_PASSWORD: ${DB_PASSWORD:?}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    configs:
+      - source: grafana-user
+        target: /docker-entrypoint-initdb.d/grafana-user.sql
+    healthcheck:
+      # localhost로 확인하면 초기화용 임시 서버를 준비된 DB로 착각한다.
+      test: mysqladmin ping -h 127.0.0.1 --silent
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?}"]
+    volumes:
+      - redis-data:/data
+
+volumes:
+  mysql-data:
+  redis-data:
+
+configs:
+  # MySQL은 데이터가 비어 있는 첫 실행에만 이 파일을 실행한다.
+  grafana-user:
+    content: |
+      CREATE USER 'grafana'@'%' IDENTIFIED BY '${GRAFANA_DB_PASSWORD:?}';
+      GRANT SELECT ON ssaju.* TO 'grafana'@'%';

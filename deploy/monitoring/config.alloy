@@ -1,0 +1,48 @@
+discovery.docker "app" {
+	host = "unix:///var/run/docker.sock"
+
+	filter {
+		name   = "label"
+		values = ["com.docker.compose.project=ssaju-stg"]
+	}
+}
+
+discovery.relabel "app" {
+	targets = discovery.docker.app.targets
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "service"
+	}
+}
+
+loki.source.docker "app" {
+	host       = "unix:///var/run/docker.sock"
+	targets    = discovery.relabel.app.output
+	forward_to = [loki.process.app.receiver]
+}
+
+loki.process "app" {
+	stage.json {
+		expressions = { level = "level", version = "version" }
+	}
+
+	stage.labels {
+		values = { level = "", version = "" }
+	}
+
+	forward_to = [loki.write.loki.receiver]
+}
+
+loki.write "loki" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}
+
+prometheus.exporter.unix "server" {
+	rootfs_path    = "/host"
+	procfs_path    = "/host/proc"
+	sysfs_path     = "/host/sys"
+	set_collectors = ["cpu", "filesystem", "meminfo"]
+}
