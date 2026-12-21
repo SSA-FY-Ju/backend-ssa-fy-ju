@@ -1,0 +1,38 @@
+name: 모니터링 배포
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/monitoring/**'
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v4
+
+      - name: 모니터링 설정 전송
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          source: deploy/monitoring
+          target: ssaju
+          strip_components: 1
+
+      - name: 바뀐 컨테이너 반영
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -e
+            cd ~/ssaju
+            sudo docker compose --env-file .env -f monitoring/docker-compose.yml up -d --force-recreate
