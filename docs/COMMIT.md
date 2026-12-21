@@ -66,6 +66,11 @@ BREAKING CHANGE: 응답에 score가 더 이상 없다.
 - 커밋마다 빌드와 테스트가 통과해야 한다. 코드를 바꿨으면 `SSAju/`에서 `./gradlew check`를 돌린다.
 - `.env`, `application-local.yaml`, API Key, 비밀번호는 커밋하지 않는다.
 
+## 브랜치
+
+- 어느 브랜치에 올리든 직접 푸시하지 않는다. 새 브랜치를 만들어 푸시하고 PR로 합친다.
+- `develop`에서 만들고 이름은 `종류/영어-설명`으로 쓴다. 예: `feat/kakao-login`
+
 ## PR
 
 - 대상 브랜치는 `develop`이다. `main`에 합치면 운영에 배포된다.
