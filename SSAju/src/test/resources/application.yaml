@@ -10,7 +10,6 @@ spring:
       ddl-auto: create-drop
 
   ai:
-    retry:
-      max-attempts: 0
     openai:
+      max-retries: 0
       api-key: test-key

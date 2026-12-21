@@ -1,29 +1,20 @@
-# Local configuration
-SSAju/src/main/resources/application-local.yaml
 .env
-*.properties
-ARCHITECTURE_REVIEW_MERGED.md
+.env.*
+!.env.example
+application-local.*
 
-# IDE
-.idea/
-.vscode/
-*.swp
-*.swo
-*~
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+__pycache__/
+.agents/
+.specify/
 
-# Build
-target/
-build/
 .gradle/
-*.jar
-*.war
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Test
+build/
 *.log
 
-.claude
-.specify
+.idea/
+*.iml
+.vscode/
+.DS_Store
