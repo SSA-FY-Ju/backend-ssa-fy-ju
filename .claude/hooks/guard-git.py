@@ -35,6 +35,8 @@ def check_push(args, on_main):
     if not refspecs and on_main:
         block(reason)
     for refspec in refspecs:
+        if "$" in refspec or "`" in refspec:
+            block("푸시할 브랜치를 변수나 명령 치환으로 적으면 main인지 확인할 수 없다. 브랜치 이름을 직접 적을 것.")
         target = refspec.lstrip("+").split(":")[-1]
         if target in {"HEAD", "@"}:
             target = "main" if on_main else target

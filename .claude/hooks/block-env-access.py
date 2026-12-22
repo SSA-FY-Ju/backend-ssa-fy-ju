@@ -22,6 +22,8 @@ SAFE_COMMANDS = {"git", "gh", "echo", "printf", "ls", "find", "test", "["}
 GIT_SHOWS_CONTENT = {"show", "diff", "cat-file", "grep", "archive", "hash-object"}
 # 첫 번째 인자가 파일이 아니라 검색어나 식인 명령
 PATTERN_FIRST = {"grep", "egrep", "fgrep", "rg", "jq", "sed", "awk"}
+# 검색어를 옵션으로 준 경우. 예: -e 값, -e값, -ne 값, --regexp=값
+PATTERN_OPTION = re.compile(r"^(-[a-zA-Z]*[ef]|--(regexp|expression|file)(=|$))")
 INTERPRETER_HEREDOC = re.compile(
     r"\b(?:python3?|bash|sh|zsh|node|ruby|perl)\b[^\n]*<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)^\s*\2\s*$", re.S | re.M)
 
@@ -46,12 +48,13 @@ def mentions_env(token):
 def recursive_grep_reaches_env(args, files, cwd):
     if not any(re.match(r"^(-[a-zA-Z]*[rR]|--(dereference-)?recursive$)", arg) for arg in args):
         return False
-    if any(arg.startswith("--exclude") and ".env" in arg for arg in args):
-        return False
+    excludes = [arg.split("=", 1)[1] for arg in args if arg.startswith("--exclude=")]
     targets = [os.path.realpath(os.path.join(cwd, f)) for f in files or ["."]]
     for folder, subfolders, names in os.walk(os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR", cwd))):
         subfolders[:] = [s for s in subfolders if s not in {".git", ".gradle", "build"}]
         for name in names:
+            if any(fnmatch.fnmatch(name, pattern) for pattern in excludes):
+                continue
             if ENV_FILE.match(name) and any(os.path.join(folder, name).startswith(t) for t in targets):
                 return True
     return False
@@ -91,7 +94,7 @@ def check_command(text, cwd):
                 continue
         if name in PATTERN_FIRST:
             files = [arg for arg in args if not arg.startswith("-")]
-            if not {"-e", "-f", "--regexp", "--file"} & set(args):
+            if not any(PATTERN_OPTION.match(arg) for arg in args):
                 files = files[1:]
             if name.endswith("grep") and recursive_grep_reaches_env(args, files, cwd):
                 block()
