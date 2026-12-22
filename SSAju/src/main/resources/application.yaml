@@ -2,30 +2,34 @@ spring:
   profiles:
     active: local
 
-  datasource:
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
-
   jpa:
     hibernate:
-      ddl-auto: ${JPA_DDL_AUTO:validate}
-
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD}
+      ddl-auto: validate # 테이블은 Flyway만 바꾼다.
 
   ai:
-    retry:
-      max-attempts: 0
     openai:
-      api-key: ${OPENAI_API_KEY}
+      max-retries: 0
       chat:
-        options:
-          model: gpt-4o-mini
+        model: gpt-4o-mini
 
 server:
   shutdown: graceful
+  tomcat:
+    mbeanregistry:
+      enabled: true # 꺼져 있으면 톰캣 스레드 지표가 나오지 않는다.
+
+management:
+  server:
+    port: 8081 # 인증 없이 열리므로 외부에 공개하지 않는다.
+  endpoints:
+    web:
+      exposure:
+        include: health, prometheus
+  metrics:
+    tags:
+      version: ${APP_VERSION:local}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 300ms, 1s, 10s, 60s
