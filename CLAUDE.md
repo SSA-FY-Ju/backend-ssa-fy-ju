@@ -5,6 +5,7 @@ SSAFY 사주 기반 커리어 상담 서비스의 백엔드
 ## 명령어 (`SSAju/`에서 실행)
 
 - 로컬 MySQL·Redis: `deploy/`에서 `docker compose -f docker-compose.local.yml up -d` (처음에는 `.env.example`을 `.env`로 복사해 값을 채운다)
+- 로컬 설정: 처음에는 `deploy/application-local.yaml.example`을 `SSAju/src/main/resources/application-local.yaml`로 복사해 값을 채운다
 - 빌드: `./gradlew build`
 - 실행: `./gradlew bootRun`
 - 전체 검사: `./gradlew check` (형식, 구조, 테스트)

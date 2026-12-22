@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 application-local.*
+!application-local.yaml.example
 
 .claude/*
 !.claude/settings.json
