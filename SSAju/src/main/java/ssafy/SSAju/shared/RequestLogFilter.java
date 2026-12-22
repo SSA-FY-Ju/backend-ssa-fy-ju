@@ -36,6 +36,7 @@ class RequestLogFilter extends OncePerRequestFilter {
                     .addKeyValue("status", status)
                     .addKeyValue("durationMs", durationMs)
                     .log("{} {} {} {}ms", request.getMethod(), request.getRequestURI(), status, durationMs);
+            MDC.remove("requestId");
         }
     }
 }
