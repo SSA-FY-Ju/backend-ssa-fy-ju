@@ -13,7 +13,6 @@ import ssafy.SSAju.auth.application.provided.AuthCreateUseCase.AuthCreateCommand
 import ssafy.SSAju.auth.application.provided.TempUserCreateUseCase.TempUserCreateCommand;
 import ssafy.SSAju.auth.application.required.AccessTokenGenerator;
 import ssafy.SSAju.auth.application.required.RefreshTokenStore;
-import ssafy.SSAju.auth.application.required.SocialAccountReader;
 import ssafy.SSAju.auth.application.required.SocialAccountRepository;
 import ssafy.SSAju.auth.application.required.TempUserStore;
 import ssafy.SSAju.auth.application.required.UserGateway;
@@ -35,7 +34,7 @@ class AuthFacadeTest {
     private final AuthFacade authFacade = new AuthFacade(
             tempUserStore,
             userGateway,
-            new AuthService(mock(SocialAccountReader.class), socialAccountRepository),
+            new AuthService(socialAccountRepository),
             accessTokenGenerator,
             refreshTokenStore);
 
