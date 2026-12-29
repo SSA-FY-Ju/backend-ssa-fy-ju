@@ -4,6 +4,17 @@ spring:
     username: root
     password: # deploy/.env의 DB_PASSWORD와 같은 값
 
+  security:
+    oauth2:
+      client:
+        registration:
+          kakao:
+            client-id: # 카카오 앱의 REST API 키
+            client-secret:
+
   ai:
     openai:
       api-key:
+
+jwt:
+  secret: # 32바이트 이상

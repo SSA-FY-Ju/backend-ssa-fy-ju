@@ -9,9 +9,33 @@ spring:
       host: ${REDIS_HOST}
       password: ${REDIS_PASSWORD}
 
+  security:
+    oauth2:
+      client:
+        registration:
+          kakao:
+            client-id: ${KAKAO_CLIENT_ID}
+            client-secret: ${KAKAO_CLIENT_SECRET}
+
   ai:
     openai:
       api-key: ${OPENAI_API_KEY}
+
+springdoc:
+  api-docs:
+    enabled: false # 인증 없이 열리므로 외부에 공개하지 않는다.
+  swagger-ui:
+    enabled: false
+
+auth:
+  frontend-url: ${FRONTEND_URL}
+  cookie-domain: ${COOKIE_DOMAIN}
+
+jwt:
+  secret: ${JWT_SECRET}
+
+server:
+  forward-headers-strategy: native # 꺼져 있으면 카카오 redirect-uri가 http로 만들어진다.
 
 logging:
   structured:
