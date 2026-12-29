@@ -49,7 +49,8 @@ class RedisTempUserStoreTest {
         String token = tempUserStore.save(TEMP_USER);
 
         assertThat(redisTemplate.getExpire("temp-user:" + token))
-                .isPositive()
-                .isLessThanOrEqualTo(Duration.ofMinutes(10).toSeconds());
+                .isBetween(
+                        Duration.ofMinutes(10).minusSeconds(30).toSeconds(),
+                        Duration.ofMinutes(10).toSeconds());
     }
 }

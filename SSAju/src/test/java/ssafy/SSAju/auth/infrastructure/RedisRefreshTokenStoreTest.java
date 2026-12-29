@@ -49,7 +49,8 @@ class RedisRefreshTokenStoreTest {
         String token = refreshTokenStore.save(1L);
 
         assertThat(redisTemplate.getExpire("refresh-token:" + token))
-                .isPositive()
-                .isLessThanOrEqualTo(Duration.ofDays(7).toSeconds());
+                .isBetween(
+                        Duration.ofDays(7).minusSeconds(30).toSeconds(),
+                        Duration.ofDays(7).toSeconds());
     }
 }
