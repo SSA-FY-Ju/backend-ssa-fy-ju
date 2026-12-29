@@ -122,11 +122,13 @@ class AuthControllerTest {
     }
 
     @Test
-    void 리프레시_토큰_쿠키가_없으면_재발급할_수_없다() throws Exception {
-        mockMvc.perform(post("/auth/token").cookie(CSRF_COOKIE).header("X-XSRF-TOKEN", CSRF_COOKIE.getValue()))
-                .andExpect(status().isBadRequest());
+    void 리프레시_토큰_쿠키가_없어도_401과_이유를_준다() throws Exception {
+        given(authTokenRefreshUseCase.refreshToken(""))
+                .willThrow(new BusinessException(AuthErrorCode.REFRESH_TOKEN_NOT_FOUND));
 
-        then(authTokenRefreshUseCase).shouldHaveNoInteractions();
+        mockMvc.perform(post("/auth/token").cookie(CSRF_COOKIE).header("X-XSRF-TOKEN", CSRF_COOKIE.getValue()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("REFRESH_TOKEN_NOT_FOUND"));
     }
 
     @Test
@@ -186,11 +188,13 @@ class AuthControllerTest {
     }
 
     @Test
-    void 쿠키가_없으면_가입할_수_없다() throws Exception {
-        mockMvc.perform(post("/auth").contentType(MediaType.APPLICATION_JSON).content(agreement(true, true)))
-                .andExpect(status().isBadRequest());
+    void 쿠키가_없으면_가입할_수_없고_401과_이유를_준다() throws Exception {
+        given(authCreateUseCase.createAuth(new AuthCreateCommand("", true, true)))
+                .willThrow(new BusinessException(AuthErrorCode.TEMP_USER_NOT_FOUND));
 
-        then(authCreateUseCase).should(never()).createAuth(any());
+        mockMvc.perform(post("/auth").contentType(MediaType.APPLICATION_JSON).content(agreement(true, true)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("TEMP_USER_NOT_FOUND"));
     }
 
     private static String agreement(boolean termsAgreed, boolean privacyAgreed) {

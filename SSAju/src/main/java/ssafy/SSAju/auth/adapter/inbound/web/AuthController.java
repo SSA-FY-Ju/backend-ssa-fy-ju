@@ -44,7 +44,7 @@ class AuthController implements AuthApi {
     @Override
     @PostMapping
     public ResponseEntity<Void> createAuth(
-            @CookieValue(OAuth2LoginSuccessHandler.TEMP_USER_COOKIE) String token,
+            @CookieValue(name = OAuth2LoginSuccessHandler.TEMP_USER_COOKIE, defaultValue = "") String token,
             @Valid @RequestBody AuthCreateRequest request,
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse) {
@@ -57,7 +57,7 @@ class AuthController implements AuthApi {
     @Override
     @PostMapping("/token")
     public ResponseEntity<Void> refreshToken(
-            @CookieValue(AuthTokenCookie.REFRESH_TOKEN) String refreshToken,
+            @CookieValue(name = AuthTokenCookie.REFRESH_TOKEN, defaultValue = "") String refreshToken,
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse) {
         authTokenCookie.add(httpRequest, httpResponse, authTokenRefreshUseCase.refreshToken(refreshToken));
