@@ -1,5 +1,5 @@
 CREATE TABLE users (
-    id                BIGINT       NOT NULL AUTO_INCREMENT,
+    id                BINARY(16)   NOT NULL,
     provider          VARCHAR(20)  NOT NULL,
     provider_id       VARCHAR(255) NOT NULL,
     name              VARCHAR(255) NOT NULL,
@@ -14,8 +14,8 @@ CREATE TABLE users (
 );
 
 CREATE TABLE ticket (
-    id         BIGINT      NOT NULL AUTO_INCREMENT,
-    user_id    BIGINT      NOT NULL,
+    id         BINARY(16)  NOT NULL,
+    user_id    BINARY(16)  NOT NULL,
     quantity   INT         NOT NULL,
     created_at DATETIME(6) NOT NULL,
     updated_at DATETIME(6) NOT NULL,
@@ -25,8 +25,8 @@ CREATE TABLE ticket (
 );
 
 CREATE TABLE saju (
-    id          BIGINT      NOT NULL AUTO_INCREMENT,
-    user_id     BIGINT      NOT NULL,
+    id          BINARY(16)  NOT NULL,
+    user_id     BINARY(16)  NOT NULL,
     type        VARCHAR(30) NOT NULL, -- SAJU(관운), CAREER_CONSULTATION, COMPANY_COMPATIBILITY
     input_json  JSON        NOT NULL,
     result_json JSON        NOT NULL,
@@ -36,9 +36,9 @@ CREATE TABLE saju (
 );
 
 CREATE TABLE ticket_usage (
-    id        BIGINT      NOT NULL AUTO_INCREMENT,
-    ticket_id BIGINT      NOT NULL,
-    saju_id   BIGINT      NOT NULL,
+    id        BINARY(16)  NOT NULL,
+    ticket_id BINARY(16)  NOT NULL,
+    saju_id   BINARY(16)  NOT NULL,
     used_at   DATETIME(6) NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT uk_ticket_usage_saju UNIQUE (saju_id),
@@ -47,8 +47,8 @@ CREATE TABLE ticket_usage (
 );
 
 CREATE TABLE feedback (
-    id           BIGINT       NOT NULL AUTO_INCREMENT,
-    saju_id      BIGINT       NOT NULL,
+    id           BINARY(16)   NOT NULL,
+    saju_id      BINARY(16)   NOT NULL,
     satisfaction VARCHAR(20)  NOT NULL, -- SATISFIED, DISSATISFIED
     content      VARCHAR(500) NULL,
     created_at   DATETIME(6)  NOT NULL,
@@ -59,8 +59,8 @@ CREATE TABLE feedback (
 
 -- 비밀번호와 토큰은 가린 뒤 저장한다.
 CREATE TABLE audit (
-    id            BIGINT       NOT NULL AUTO_INCREMENT,
-    user_id       BIGINT       NULL,
+    id            BINARY(16)   NOT NULL,
+    user_id       BINARY(16)   NULL,
     visitor_id    VARCHAR(36)  NULL,
     device        VARCHAR(20)  NOT NULL, -- MOBILE, DESKTOP
     ip_address    VARCHAR(45)  NULL,

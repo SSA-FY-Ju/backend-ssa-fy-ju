@@ -2,6 +2,7 @@ package ssafy.SSAju.auth.infrastructure;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -21,7 +22,7 @@ class JwtAccessTokenGenerator implements AccessTokenGenerator {
     }
 
     @Override
-    public String generate(Long userId) {
+    public String generate(UUID userId) {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(userId.toString())

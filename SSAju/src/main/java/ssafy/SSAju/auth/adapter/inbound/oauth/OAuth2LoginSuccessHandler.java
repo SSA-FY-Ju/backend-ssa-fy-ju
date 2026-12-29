@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
@@ -45,7 +46,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
             throws IOException {
         OAuth2LoginUser user = (OAuth2LoginUser) authentication.getPrincipal();
 
-        Optional<Long> userId = authLoginUseCase.login(user.toLoginCommand());
+        Optional<UUID> userId = authLoginUseCase.login(user.toLoginCommand());
         if (userId.isPresent()) {
             authTokenCookie.add(request, response, authTokenCreateUseCase.createToken(userId.get()));
             response.sendRedirect(frontendUrl);

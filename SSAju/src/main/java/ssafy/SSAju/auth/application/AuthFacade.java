@@ -1,5 +1,6 @@
 package ssafy.SSAju.auth.application;
 
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,23 +40,23 @@ class AuthFacade
 
     @Override
     @Transactional
-    public Long createAuth(AuthCreateCommand command) {
+    public UUID createAuth(AuthCreateCommand command) {
         TempUser tempUser = tempUserStore
                 .take(command.token())
                 .orElseThrow(() -> new BusinessException(AuthErrorCode.TEMP_USER_NOT_FOUND));
-        Long userId = userGateway.createUser(tempUser, command.termsAgreed(), command.privacyAgreed());
+        UUID userId = userGateway.createUser(tempUser, command.termsAgreed(), command.privacyAgreed());
         authService.createSocialAccount(userId, tempUser);
         return userId;
     }
 
     @Override
-    public AuthToken createToken(Long userId) {
+    public AuthToken createToken(UUID userId) {
         return new AuthToken(accessTokenGenerator.generate(userId), refreshTokenStore.save(userId));
     }
 
     @Override
     public AuthToken refreshToken(String refreshToken) {
-        Long userId = refreshTokenStore
+        UUID userId = refreshTokenStore
                 .take(refreshToken)
                 .orElseThrow(() -> new BusinessException(AuthErrorCode.REFRESH_TOKEN_NOT_FOUND));
         return createToken(userId);

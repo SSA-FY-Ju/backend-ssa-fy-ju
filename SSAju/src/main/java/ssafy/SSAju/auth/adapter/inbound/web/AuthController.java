@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -47,7 +48,7 @@ class AuthController implements AuthApi {
             @Valid @RequestBody AuthCreateRequest request,
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse) {
-        Long userId = authCreateUseCase.createAuth(
+        UUID userId = authCreateUseCase.createAuth(
                 new AuthCreateCommand(token, request.termsAgreed(), request.privacyAgreed()));
         authTokenCookie.add(httpRequest, httpResponse, authTokenCreateUseCase.createToken(userId));
         return ResponseEntity.status(HttpStatus.CREATED).build();

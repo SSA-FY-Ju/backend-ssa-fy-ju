@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.given;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -84,7 +85,7 @@ class AuthFacadeTransactionTest {
         }
 
         assertThat(results).containsOnlyOnce(AuthErrorCode.ALREADY_REGISTERED);
-        assertThat(results).filteredOn(Long.class::isInstance).hasSize(1);
+        assertThat(results).filteredOn(UUID.class::isInstance).hasSize(1);
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM users", Long.class))
                 .isEqualTo(1L);
     }

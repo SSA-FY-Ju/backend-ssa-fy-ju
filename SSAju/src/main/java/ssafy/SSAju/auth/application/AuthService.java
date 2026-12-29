@@ -1,5 +1,6 @@
 package ssafy.SSAju.auth.application;
 
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -17,9 +18,9 @@ class AuthService {
     private final SocialAccountRepository socialAccountRepository;
 
     @Transactional
-    public void createSocialAccount(Long userId, TempUser tempUser) {
+    public void createSocialAccount(UUID userId, TempUser tempUser) {
         try {
-            socialAccountRepository.save(SocialAccount.of(userId, tempUser.provider(), tempUser.providerId()));
+            socialAccountRepository.saveAndFlush(SocialAccount.of(userId, tempUser.provider(), tempUser.providerId()));
         } catch (DataIntegrityViolationException exception) {
             throw new BusinessException(AuthErrorCode.ALREADY_REGISTERED);
         }

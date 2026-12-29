@@ -1,5 +1,6 @@
 package ssafy.SSAju.auth.adapter.outbound;
 
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import ssafy.SSAju.auth.application.required.UserGateway;
@@ -13,7 +14,7 @@ class AuthUserGateway implements UserGateway {
     private final UserCreateUseCase userCreateUseCase;
 
     @Override
-    public Long createUser(TempUser tempUser, boolean termsAgreed, boolean privacyAgreed) {
+    public UUID createUser(TempUser tempUser, boolean termsAgreed, boolean privacyAgreed) {
         return userCreateUseCase.createUser(tempUser.nickname(), termsAgreed, privacyAgreed);
     }
 }

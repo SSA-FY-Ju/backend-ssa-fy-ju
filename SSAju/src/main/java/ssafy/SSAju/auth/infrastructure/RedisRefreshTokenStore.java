@@ -23,16 +23,16 @@ class RedisRefreshTokenStore implements RefreshTokenStore {
     }
 
     @Override
-    public String save(Long userId) {
+    public String save(UUID userId) {
         String token = UUID.randomUUID().toString();
         redisTemplate.opsForValue().set(KEY_PREFIX + token, userId.toString(), expiration);
         return token;
     }
 
     @Override
-    public Optional<Long> take(String token) {
+    public Optional<UUID> take(String token) {
         return Optional.ofNullable(redisTemplate.opsForValue().getAndDelete(KEY_PREFIX + token))
-                .map(Long::valueOf);
+                .map(UUID::fromString);
     }
 
     @Override

@@ -1,6 +1,8 @@
 package ssafy.SSAju.user.application.provided;
 
+import java.util.UUID;
+
 public interface UserCreateUseCase {
 
-    Long createUser(String name, boolean termsAgreed, boolean privacyAgreed);
+    UUID createUser(String name, boolean termsAgreed, boolean privacyAgreed);
 }

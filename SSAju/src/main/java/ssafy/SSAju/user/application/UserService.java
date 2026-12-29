@@ -1,5 +1,6 @@
 package ssafy.SSAju.user.application;
 
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,7 +17,7 @@ class UserService implements UserCreateUseCase {
 
     @Override
     @Transactional
-    public Long createUser(String name, boolean termsAgreed, boolean privacyAgreed) {
+    public UUID createUser(String name, boolean termsAgreed, boolean privacyAgreed) {
         User user = User.of(name, UserAgreement.of(termsAgreed, privacyAgreed));
         return userRepository.save(user).getId();
     }

@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -36,6 +37,8 @@ import ssafy.SSAju.shared.BusinessException;
 @SpringBootTest
 @AutoConfigureMockMvc
 class AuthControllerTest {
+
+    private static final UUID USER_ID = UUID.fromString("01980000-0000-7000-8000-000000000001");
 
     private static final Cookie CSRF_COOKIE = new Cookie("XSRF-TOKEN", "csrf-token");
 
@@ -63,8 +66,8 @@ class AuthControllerTest {
     @Test
     void 약관에_모두_동의하면_쿠키의_토큰으로_가입하고_로그인된다() throws Exception {
         given(authCreateUseCase.createAuth(new AuthCreateCommand("temp-token", true, true)))
-                .willReturn(1L);
-        given(authTokenCreateUseCase.createToken(1L)).willReturn(new AuthToken("access", "refresh"));
+                .willReturn(USER_ID);
+        given(authTokenCreateUseCase.createToken(USER_ID)).willReturn(new AuthToken("access", "refresh"));
 
         mockMvc.perform(post("/auth")
                         .cookie(new Cookie("temp_user_token", "temp-token"))
@@ -142,8 +145,8 @@ class AuthControllerTest {
     void 액세스_토큰_쿠키가_잘못돼도_로그인과_가입과_재발급과_로그아웃을_할_수_있다() throws Exception {
         Cookie invalid = new Cookie("access_token", "invalid");
         Cookie refresh = new Cookie("refresh_token", "refresh");
-        given(authCreateUseCase.createAuth(any())).willReturn(1L);
-        given(authTokenCreateUseCase.createToken(1L)).willReturn(new AuthToken("access", "refresh"));
+        given(authCreateUseCase.createAuth(any())).willReturn(USER_ID);
+        given(authTokenCreateUseCase.createToken(USER_ID)).willReturn(new AuthToken("access", "refresh"));
         given(authTokenRefreshUseCase.refreshToken("refresh")).willReturn(new AuthToken("new-access", "new-refresh"));
 
         mockMvc.perform(get("/auth/login/kakao").cookie(invalid)).andExpect(status().isFound());

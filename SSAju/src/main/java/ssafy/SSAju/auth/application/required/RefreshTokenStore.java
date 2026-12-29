@@ -1,12 +1,13 @@
 package ssafy.SSAju.auth.application.required;
 
 import java.util.Optional;
+import java.util.UUID;
 
 public interface RefreshTokenStore {
 
-    String save(Long userId);
+    String save(UUID userId);
 
-    Optional<Long> take(String token);
+    Optional<UUID> take(String token);
 
     void delete(String token);
 }
