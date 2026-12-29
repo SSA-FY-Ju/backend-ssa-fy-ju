@@ -14,6 +14,7 @@ import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +42,8 @@ import ssafy.SSAju.auth.domain.SocialProvider;
 @SpringBootTest
 @AutoConfigureMockMvc
 class OAuth2LoginTest {
+
+    private static final UUID USER_ID = UUID.fromString("01980000-0000-7000-8000-000000000001");
 
     private static final HttpServer KAKAO = startFakeKakao();
 
@@ -80,8 +83,8 @@ class OAuth2LoginTest {
     @Test
     void 이미_가입한_회원이면_토큰을_쿠키로_주고_메인_화면으로_보낸다() throws Exception {
         given(authLoginUseCase.login(new AuthLoginCommand(SocialProvider.KAKAO, "3141592")))
-                .willReturn(Optional.of(1L));
-        given(authTokenCreateUseCase.createToken(1L)).willReturn(new AuthToken("access", "refresh"));
+                .willReturn(Optional.of(USER_ID));
+        given(authTokenCreateUseCase.createToken(USER_ID)).willReturn(new AuthToken("access", "refresh"));
 
         loginWithKakao()
                 .andExpect(redirectedUrl("http://localhost:3000"))

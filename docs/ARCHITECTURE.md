@@ -18,11 +18,13 @@
 - Facade는 다른 도메인이나 외부 API까지 순서대로 엮어야 할 때만 만든다. 트랜잭션은 여러 Gateway나 Service의 DB 작업이 함께 성공하거나 실패해야 할 때만 건다.
 - Facade 중에서는 조회를 맡는 `QueryFacade`만 Reader를 직접 부를 수 있다.
 - UseCase는 Facade가 있으면 Facade가, 없으면 Service가 구현한다. Facade와 Service에는 `public`을 붙이지 않는다.
+- 자기 Repository가 있는 엔티티는 `shared`의 `AggregateRoot`를, 다른 엔티티를 통해서만 저장되는 엔티티는 `BaseEntity`를 상속한다. id는 저장할 때가 아니라 객체를 만들 때 정해지는 UUID다. id를 미리 정하면 INSERT가 커밋할 때까지 미뤄지므로, 저장 오류를 바로 잡아야 하면 `saveAndFlush`를 쓴다.
+- 이벤트는 엔티티가 `registerEvent`로 담고, Service가 저장한 뒤 `DomainEventPublisher`로 발행한다.
 - 엔티티를 JPA용과 도메인용으로 나누지 않는다. 변환만 하는 클래스를 만들지 않는다.
 - DB 조회는 Reader, 저장·수정·삭제는 Repository에 둔다. 둘 다 Spring Data의 `Repository<T, ID>`를 상속하고 쓰는 메서드만 선언한다. `JpaRepository`는 조회와 저장이 섞여 있어 상속하지 않는다.
-- 다른 도메인의 정보나 기능은 Gateway로 가져온다. `required`에 필요한 것만 담은 Gateway 인터페이스를 두고, `adapter/outbound`의 구현체만 상대 도메인의 UseCase를 부른다. 엔티티는 다른 도메인의 엔티티 대신 id(`Long userId`)를 가진다.
+- 다른 도메인의 정보나 기능은 Gateway로 가져온다. `required`에 필요한 것만 담은 Gateway 인터페이스를 두고, `adapter/outbound`의 구현체만 상대 도메인의 UseCase를 부른다. 엔티티는 다른 도메인의 엔티티 대신 id(`UUID userId`)를 가진다.
 - 참조할 수 있는 도메인은 각 도메인의 `package-info.java`에 적는다. 도메인을 추가하면 이 파일도 만든다. 이 파일은 도메인마다 맨 위에 하나만 둔다. 실제로 부를 때만 `"user :: application.provided"`처럼 허용한다.
-- `shared`에는 두 개 이상의 도메인이 실제로 쓰는 코드(공통 예외, 오류 응답, 공통 시각 컬럼)와 모든 요청에 적용되는 코드(요청 로그)만 둔다. 어떤 도메인도 참조하지 않고, 특정 도메인의 규칙과 하위 패키지는 두지 않는다.
+- `shared`에는 두 개 이상의 도메인이 실제로 쓰는 코드(공통 예외, 오류 응답, `AggregateRoot`)와 모든 요청에 적용되는 코드(요청 로그)만 둔다. 어떤 도메인도 참조하지 않고, 특정 도메인의 규칙과 하위 패키지는 두지 않는다.
 - 예외는 `shared`의 `BusinessException` 하나만 쓴다. 오류 종류는 도메인마다 `domain`에 `ErrorCode`를 구현한 enum 하나로 관리하고, 예외 클래스를 따로 만들지 않는다.
 - 로그인, 토큰, `SecurityConfig`는 `auth`에, 회원 정보와 탈퇴는 `user`에 둔다. `auth`만 `user`를 참조하고 반대로는 참조하지 않는다.
 - `docs/adr/`에는 원래 구현을 크게 뒤바꾼 결정만 적는다. 구조를 바꾸기 전에 확인하고, 어긋나는 변경은 먼저 사용자에게 묻는다.

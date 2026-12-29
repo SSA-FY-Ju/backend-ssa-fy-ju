@@ -17,6 +17,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,6 +33,8 @@ import ssafy.SSAju.auth.application.required.AccessTokenGenerator;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 class SecurityConfigTest {
+
+    private static final UUID USER_ID = UUID.fromString("01980000-0000-7000-8000-000000000001");
 
     private static final String UNKNOWN_PATH = "/unknown";
 
@@ -71,7 +74,7 @@ class SecurityConfigTest {
 
     @Test
     void 헤더의_액세스_토큰으로_로그인을_확인한다() throws Exception {
-        mockMvc.perform(get(UNKNOWN_PATH).header("Authorization", "Bearer " + accessTokenGenerator.generate(1L)))
+        mockMvc.perform(get(UNKNOWN_PATH).header("Authorization", "Bearer " + accessTokenGenerator.generate(USER_ID)))
                 .andExpect(status().isNotFound());
     }
 
@@ -91,7 +94,7 @@ class SecurityConfigTest {
 
     @Test
     void 위조한_액세스_토큰으로는_접근할_수_없다() throws Exception {
-        String token = accessTokenGenerator.generate(1L);
+        String token = accessTokenGenerator.generate(USER_ID);
         String forged = token.substring(0, token.lastIndexOf('.') + 1) + "A".repeat(43);
 
         mockMvc.perform(get(UNKNOWN_PATH).cookie(new Cookie("access_token", forged)))
@@ -109,7 +112,7 @@ class SecurityConfigTest {
 
     @Test
     void 헤더로_로그인한_요청은_CSRF_토큰이_없어도_된다() throws Exception {
-        mockMvc.perform(post(UNKNOWN_PATH).header("Authorization", "Bearer " + accessTokenGenerator.generate(1L)))
+        mockMvc.perform(post(UNKNOWN_PATH).header("Authorization", "Bearer " + accessTokenGenerator.generate(USER_ID)))
                 .andExpect(status().isNotFound());
     }
 
@@ -149,6 +152,6 @@ class SecurityConfigTest {
     }
 
     private Cookie accessTokenCookie() {
-        return new Cookie("access_token", accessTokenGenerator.generate(1L));
+        return new Cookie("access_token", accessTokenGenerator.generate(USER_ID));
     }
 }

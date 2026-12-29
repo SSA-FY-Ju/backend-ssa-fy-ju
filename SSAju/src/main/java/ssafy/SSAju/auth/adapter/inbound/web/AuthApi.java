@@ -29,8 +29,8 @@ interface AuthApi {
                     - 가입하면 바로 로그인되고 토큰이 쿠키에 담긴다.
                     """)
     @ApiResponse(responseCode = "201", description = "가입 완료")
-    @ApiResponse(responseCode = "400", description = "약관에 동의하지 않았거나 쿠키가 없음")
-    @ApiResponse(responseCode = "401", description = "가입할 수 있는 시간이 지남")
+    @ApiResponse(responseCode = "400", description = "약관에 동의하지 않음")
+    @ApiResponse(responseCode = "401", description = "쿠키가 없거나 가입할 수 있는 시간이 지남")
     @ApiResponse(responseCode = "409", description = "이미 가입한 계정")
     ResponseEntity<Void> createAuth(
             @Parameter(hidden = true) String token,
@@ -46,8 +46,7 @@ interface AuthApi {
                     - 리프레시 토큰은 한 번만 쓸 수 있으므로 동시에 여러 번 호출하지 않는다.
                     """)
     @ApiResponse(responseCode = "204", description = "재발급 완료")
-    @ApiResponse(responseCode = "400", description = "리프레시 토큰 쿠키가 없음")
-    @ApiResponse(responseCode = "401", description = "리프레시 토큰이 만료됐거나 이미 사용됨")
+    @ApiResponse(responseCode = "401", description = "리프레시 토큰이 없거나, 만료됐거나, 이미 사용됨")
     @ApiResponse(responseCode = "403", description = "CSRF 토큰이 없거나 다름")
     ResponseEntity<Void> refreshToken(
             @Parameter(hidden = true) String refreshToken,

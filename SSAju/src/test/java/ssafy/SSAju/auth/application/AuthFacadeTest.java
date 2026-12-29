@@ -8,6 +8,7 @@ import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.mock;
 
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import ssafy.SSAju.auth.application.provided.AuthCreateUseCase.AuthCreateCommand;
 import ssafy.SSAju.auth.application.provided.TempUserCreateUseCase.TempUserCreateCommand;
@@ -23,6 +24,8 @@ import ssafy.SSAju.auth.domain.TempUser;
 import ssafy.SSAju.shared.BusinessException;
 
 class AuthFacadeTest {
+
+    private static final UUID USER_ID = UUID.fromString("01980000-0000-7000-8000-000000000001");
 
     private static final TempUser TEMP_USER = new TempUser(SocialProvider.KAKAO, "3141592", "춘식이");
 
@@ -50,13 +53,13 @@ class AuthFacadeTest {
     @Test
     void 임시_유저로_회원을_만들고_소셜_계정을_연결한다() {
         given(tempUserStore.take("temp-token")).willReturn(Optional.of(TEMP_USER));
-        given(userGateway.createUser(TEMP_USER, true, true)).willReturn(1L);
+        given(userGateway.createUser(TEMP_USER, true, true)).willReturn(USER_ID);
 
-        Long userId = authFacade.createAuth(new AuthCreateCommand("temp-token", true, true));
+        UUID userId = authFacade.createAuth(new AuthCreateCommand("temp-token", true, true));
 
-        assertThat(userId).isEqualTo(1L);
-        then(socialAccountRepository).should().save(assertArg(account -> {
-            assertThat(account.getUserId()).isEqualTo(1L);
+        assertThat(userId).isEqualTo(USER_ID);
+        then(socialAccountRepository).should().saveAndFlush(assertArg(account -> {
+            assertThat(account.getUserId()).isEqualTo(USER_ID);
             assertThat(account.getProvider()).isEqualTo(SocialProvider.KAKAO);
             assertThat(account.getProviderId()).isEqualTo("3141592");
         }));
@@ -76,9 +79,9 @@ class AuthFacadeTest {
 
     @Test
     void 리프레시_토큰을_꺼내_두_토큰을_새로_만든다() {
-        given(refreshTokenStore.take("refresh")).willReturn(Optional.of(1L));
-        given(accessTokenGenerator.generate(1L)).willReturn("new-access");
-        given(refreshTokenStore.save(1L)).willReturn("new-refresh");
+        given(refreshTokenStore.take("refresh")).willReturn(Optional.of(USER_ID));
+        given(accessTokenGenerator.generate(USER_ID)).willReturn("new-access");
+        given(refreshTokenStore.save(USER_ID)).willReturn("new-refresh");
 
         assertThat(authFacade.refreshToken("refresh")).isEqualTo(new AuthToken("new-access", "new-refresh"));
     }

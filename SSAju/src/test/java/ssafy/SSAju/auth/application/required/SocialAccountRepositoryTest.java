@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import jakarta.persistence.EntityManager;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -36,8 +37,8 @@ class SocialAccountRepositoryTest {
 
     @Test
     void 카카오_회원_번호로_연결된_회원을_찾는다() {
-        Long userId = saveUser();
-        socialAccountRepository.save(SocialAccount.of(userId, SocialProvider.KAKAO, "12345"));
+        UUID userId = saveUser();
+        socialAccountRepository.saveAndFlush(SocialAccount.of(userId, SocialProvider.KAKAO, "12345"));
         entityManager.clear();
 
         SocialAccount found = socialAccountReader
@@ -45,6 +46,7 @@ class SocialAccountRepositoryTest {
                 .orElseThrow();
 
         assertThat(found.getUserId()).isEqualTo(userId);
+        assertThat(found.isNew()).isFalse();
     }
 
     @Test
@@ -55,14 +57,14 @@ class SocialAccountRepositoryTest {
 
     @Test
     void 같은_카카오_계정을_두_회원에_연결할_수_없다() {
-        socialAccountRepository.save(SocialAccount.of(saveUser(), SocialProvider.KAKAO, "12345"));
+        socialAccountRepository.saveAndFlush(SocialAccount.of(saveUser(), SocialProvider.KAKAO, "12345"));
         SocialAccount duplicated = SocialAccount.of(saveUser(), SocialProvider.KAKAO, "12345");
 
-        assertThatThrownBy(() -> socialAccountRepository.save(duplicated))
+        assertThatThrownBy(() -> socialAccountRepository.saveAndFlush(duplicated))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
-    private Long saveUser() {
+    private UUID saveUser() {
         User user = User.of("춘식이", UserAgreement.of(true, true));
         entityManager.persist(user);
         return user.getId();

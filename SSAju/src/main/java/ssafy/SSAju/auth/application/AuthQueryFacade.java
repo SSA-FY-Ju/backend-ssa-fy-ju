@@ -1,6 +1,7 @@
 package ssafy.SSAju.auth.application;
 
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import ssafy.SSAju.auth.application.provided.AuthLoginUseCase;
@@ -14,7 +15,7 @@ class AuthQueryFacade implements AuthLoginUseCase {
     private final SocialAccountReader socialAccountReader;
 
     @Override
-    public Optional<Long> login(AuthLoginCommand command) {
+    public Optional<UUID> login(AuthLoginCommand command) {
         return socialAccountReader
                 .findByProviderAndProviderId(command.provider(), command.providerId())
                 .map(SocialAccount::getUserId);
