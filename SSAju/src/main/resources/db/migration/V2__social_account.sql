@@ -9,6 +9,9 @@ CREATE TABLE social_account (
     CONSTRAINT fk_social_account_user FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
+INSERT INTO social_account (user_id, provider, provider_id, created_at)
+SELECT id, provider, provider_id, created_at FROM users;
+
 ALTER TABLE users DROP CONSTRAINT uk_users_provider;
 ALTER TABLE users DROP COLUMN provider;
 ALTER TABLE users DROP COLUMN provider_id;
