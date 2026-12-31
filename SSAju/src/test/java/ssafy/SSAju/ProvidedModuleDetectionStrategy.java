@@ -18,6 +18,7 @@ class ProvidedModuleDetectionStrategy implements ApplicationModuleDetectionStrat
         return NamedInterfaces.builder(basePackage)
                 .recursive()
                 .matching("provided")
-                .build();
+                .build()
+                .and(NamedInterfaces.discoverNamedInterfaces(basePackage));
     }
 }

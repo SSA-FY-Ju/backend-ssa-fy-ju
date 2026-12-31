@@ -9,14 +9,14 @@ import java.util.List;
 public abstract class AggregateRoot extends BaseEntity {
 
     @Transient
-    private final List<Object> events = new ArrayList<>();
+    private final List<DomainEvent> events = new ArrayList<>();
 
-    protected void registerEvent(Object event) {
+    protected void registerEvent(DomainEvent event) {
         events.add(event);
     }
 
-    List<Object> pullEvents() {
-        List<Object> pulled = List.copyOf(events);
+    List<DomainEvent> pullEvents() {
+        List<DomainEvent> pulled = List.copyOf(events);
         events.clear();
         return pulled;
     }
