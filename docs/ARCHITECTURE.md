@@ -13,7 +13,7 @@
 | `application/required` | 이 도메인이 필요로 하는 기능: Reader, Repository, Client, Gateway 등의 인터페이스 | `domain` |
 | `domain` | JPA 엔티티, enum, 오류 코드, 도메인 규칙 | 없음 |
 
-- UseCase는 컨트롤러와 다른 도메인의 Gateway가 부르는 인터페이스다. 동작마다 하나씩 만든다.
+- UseCase는 컨트롤러, 이벤트 리스너, 다른 도메인의 Gateway가 부르는 인터페이스다. 동작마다 하나씩 만든다.
 - Service는 자기 도메인의 DB 작업을 하고 트랜잭션을 건다.
 - Facade는 다른 도메인이나 외부 API까지 순서대로 엮어야 할 때만 만든다. 트랜잭션은 여러 Gateway나 Service의 DB 작업이 함께 성공하거나 실패해야 할 때만 건다.
 - Facade 중에서는 조회를 맡는 `QueryFacade`만 Reader를 직접 부를 수 있다.
