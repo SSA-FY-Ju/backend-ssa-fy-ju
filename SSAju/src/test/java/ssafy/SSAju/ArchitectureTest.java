@@ -12,6 +12,7 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.modulith.NamedInterface;
 import org.springframework.modulith.core.ApplicationModules;
 
 class ArchitectureTest {
@@ -142,6 +143,21 @@ class ArchitectureTest {
                     boolean otherDomain = !domainOf(origin).equals(domainOf(dependency.getTargetClass()));
                     return gateway != otherDomain;
                 })
+                .map(Dependency::getDescription)
+                .toList();
+
+        assertThat(violations).isEmpty();
+    }
+
+    @Test
+    void 다른_도메인의_이벤트는_inbound에서만_받는다() {
+        List<String> violations = CLASSES.stream()
+                .flatMap(origin -> origin.getDirectDependenciesFromSelf().stream())
+                .filter(dependency -> dependency.getTargetClass().isAnnotatedWith(NamedInterface.class))
+                .filter(dependency ->
+                        !domainOf(dependency.getOriginClass()).equals(domainOf(dependency.getTargetClass())))
+                .filter(dependency ->
+                        !dependency.getOriginClass().getPackageName().contains(".adapter.inbound"))
                 .map(Dependency::getDescription)
                 .toList();
 
