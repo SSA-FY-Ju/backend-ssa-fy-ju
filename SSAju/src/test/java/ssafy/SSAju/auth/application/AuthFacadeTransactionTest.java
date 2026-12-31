@@ -51,6 +51,7 @@ class AuthFacadeTransactionTest {
     @BeforeEach
     void setUp() {
         jdbcTemplate.update("DELETE FROM social_account");
+        jdbcTemplate.update("DELETE FROM ticket");
         jdbcTemplate.update("DELETE FROM users");
     }
 

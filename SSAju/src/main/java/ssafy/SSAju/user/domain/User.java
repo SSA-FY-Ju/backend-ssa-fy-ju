@@ -44,6 +44,7 @@ public class User extends AggregateRoot {
         user.name = name;
         user.role = UserRole.USER;
         user.agreement = agreement;
+        user.registerEvent(new UserCreatedEvent(user.getId()));
         return user;
     }
 }

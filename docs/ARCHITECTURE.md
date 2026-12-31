@@ -5,7 +5,7 @@
 | 패키지 | 두는 것 | 참조할 수 있는 패키지 |
 |---|---|---|
 | `config` | 이 도메인의 코드를 엮는 Spring 설정(`SecurityConfig`). 다른 패키지는 `config`를 참조하지 않는다 | 자기 도메인의 모든 패키지 |
-| `adapter/inbound` | 바깥에서 들어오는 요청을 받는 코드. 컨트롤러와 요청·응답 record는 `adapter/inbound/web` | `provided`, `domain` |
+| `adapter/inbound` | 바깥에서 들어오는 요청과 다른 도메인의 이벤트를 받는 코드. 컨트롤러와 요청·응답 record는 `adapter/inbound/web` | `provided`, `domain`, 다른 도메인이 공개한 이벤트 |
 | `adapter/outbound` | Client 구현체(외부 API), Gateway 구현체(다른 도메인) | `required`, `domain`, 다른 도메인의 `provided` |
 | `infrastructure` | 토큰, Redis처럼 외부 API가 아닌 기술 구현 | `required`, `domain` |
 | `application` | Facade, Service만 | `provided`, `required`, `domain` |
@@ -20,6 +20,7 @@
 - UseCase는 Facade가 있으면 Facade가, 없으면 Service가 구현한다. Facade와 Service에는 `public`을 붙이지 않는다.
 - 자기 Repository가 있는 엔티티는 `shared`의 `AggregateRoot`를, 다른 엔티티를 통해서만 저장되는 엔티티는 `BaseEntity`를 상속한다. id는 저장할 때가 아니라 객체를 만들 때 정해지는 UUID다. id를 미리 정하면 INSERT가 커밋할 때까지 미뤄지므로, 저장 오류를 바로 잡아야 하면 `saveAndFlush`를 쓴다.
 - 이벤트는 엔티티가 `registerEvent`로 담고, Service가 저장한 뒤 `DomainEventPublisher`로 발행한다.
+- 다른 도메인이 받는 이벤트는 `domain`에 두고 `@NamedInterface("event")`를 붙여 그 이벤트만 공개한다. 받는 쪽은 `package-info.java`에 `"user :: event"`처럼 허용하고 `adapter/inbound`의 리스너에서 받는다.
 - 엔티티를 JPA용과 도메인용으로 나누지 않는다. 변환만 하는 클래스를 만들지 않는다.
 - DB 조회는 Reader, 저장·수정·삭제는 Repository에 둔다. 둘 다 Spring Data의 `Repository<T, ID>`를 상속하고 쓰는 메서드만 선언한다. `JpaRepository`는 조회와 저장이 섞여 있어 상속하지 않는다.
 - 다른 도메인의 정보나 기능은 Gateway로 가져온다. `required`에 필요한 것만 담은 Gateway 인터페이스를 두고, `adapter/outbound`의 구현체만 상대 도메인의 UseCase를 부른다. 엔티티는 다른 도메인의 엔티티 대신 id(`UUID userId`)를 가진다.
